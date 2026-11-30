@@ -28,6 +28,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_HISTORY: ChangelogRelease[] = [
   {
+    version: '1.3.0',
+    date: 'Novembre 2026',
+    title: 'Tornei Stile Champions League, Tabellone Eliminazione Diretta, Fasce Colorate in Classifica & Scheda Squadra',
+    highlights: [
+      '⭐ Totale Autonomia Creazione Competizioni (Formato Champions, Playoff & Coppe): scegli liberamente il numero di squadre (fino a 64, es. 36 squadre in Champions), imposta un numero di giornate personalizzato (es. 8 giornate) oppure usa i 4 Modelli Rapidi 1-Clic (Campionato Classico, Stile Champions League, Campionato + Playoff, Coppa).',
+      '🏆 Tabellone Visivo Fase a Eliminazione Diretta: nuovo albero grafico interattivo (Spareggi Playoff → Ottavi → Quarti → Semifinali → Finale) con gare di Andata/Ritorno o Gara Secca, calcolo aggregato, rigori, qualificazione automatica al turno successivo, pulsante "Popola da Classifica" e proclamazione nell’Albo d’Oro.',
+      '🎨 Colorazione Banner & Fasce in Classifica: clicca sul numero di posizione (1, 2, 3...) o su "Colori & Fasce Classifica" per colorare qualsiasi squadra o fascia di posizioni (Champions League, Qualificazione Ottavi, Promozione, Playoff, Retrocessione) con legenda automatica.',
+      '📊 Scheda Squadra Cliccabile & Penalità Discrete: clicca sul nome di una squadra in classifica per vedere tutte le sue partite e i suoi marcatori stagionali; inoltre le penalità punti sono ora super discrete (basta cliccare sul numero dei Punti, senza colonne o banner invasivi).',
+    ],
+  },
+  {
     version: '1.2.0',
     date: 'Novembre 2026',
     title: 'Almanacco Sportivo, Modifica Nomi Squadre, Punti di Penalità & Nuovo Logo',

@@ -313,6 +313,33 @@ function normalizeDatabase(raw: any): DatabaseSchema {
         return {
           ...c,
           teamCount: c.teamCount || c.teamIds.length || 20,
+          standingsZones:
+            c.standingsZones ||
+            (c.id === 'comp-serie-a'
+              ? [
+                  { id: 'z-ucl', startPos: 1, endPos: 4, color: 'sky', label: 'Champions League' },
+                  { id: 'z-uel', startPos: 5, endPos: 5, color: 'orange', label: 'Europa League' },
+                  { id: 'z-uecl', startPos: 6, endPos: 6, color: 'emerald', label: 'Conference League' },
+                  { id: 'z-rel', startPos: 18, endPos: 20, color: 'rose', label: 'Retrocessione' },
+                ]
+              : c.id === 'comp-ucl'
+              ? [
+                  { id: 'z-r16', startPos: 1, endPos: 8, color: 'emerald', label: 'Qualificazione Ottavi' },
+                  { id: 'z-po', startPos: 9, endPos: 24, color: 'amber', label: 'Spareggi Playoff' },
+                  { id: 'z-elim', startPos: 25, endPos: 36, color: 'rose', label: 'Eliminate' },
+                ]
+              : undefined),
+          hasKnockoutPhase:
+            c.hasKnockoutPhase !== undefined
+              ? c.hasKnockoutPhase
+              : c.id === 'comp-ucl' || c.id === 'comp-coppa-italia' || c.type === 'cup',
+          knockoutRounds:
+            c.knockoutRounds ||
+            (c.id === 'comp-ucl'
+              ? ['PLAYOFF', 'ROUND_OF_16', 'QUARTER_FINALS', 'SEMI_FINALS', 'FINAL']
+              : c.id === 'comp-coppa-italia' || c.type === 'cup'
+              ? ['ROUND_OF_16', 'QUARTER_FINALS', 'SEMI_FINALS', 'FINAL']
+              : undefined),
         };
       })
     : DEFAULT_DATABASE.competitions;

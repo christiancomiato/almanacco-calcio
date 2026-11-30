@@ -6,18 +6,22 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Crown,
   Edit3,
+  GitMerge,
   MapPin,
   Plus,
   RefreshCw,
   Search,
   Trash2,
+  Trophy,
   Users,
 } from 'lucide-react';
 import { Competition, Match, Team } from '../types';
 import { getTeamHomeStadium, getTeamsForCompetition } from '../data/seedData';
 import { CompetitionBadge, TeamCrest } from './TeamCrest';
 import { formatEventShortBadgeIt, formatMinute } from '../services/excelService';
+import { KnockoutBracketView } from './KnockoutBracketView';
 
 interface MatchdayScheduleViewProps {
   competitions: Competition[];
@@ -88,6 +92,7 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
   const [season, setSeason] = useState(
     selectedCompetition?.season || defaultSeason || '2026/27'
   );
+  const [viewPhase, setViewPhase] = useState<'league' | 'knockout'>('league');
   const [jumpDateInput, setJumpDateInput] = useState<string>('');
   const [jumpFeedback, setJumpFeedback] = useState<string | null>(null);
 
@@ -99,6 +104,14 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
   useEffect(() => {
     setDraftSlots({});
   }, [selectedCompetition?.id, season, selectedDay]);
+
+  useEffect(() => {
+    if (selectedCompetition?.formatMode === 'pure_knockout') {
+      setViewPhase('knockout');
+    } else {
+      setViewPhase('league');
+    }
+  }, [selectedCompetition?.id]);
 
   // Enrolled teams strictly for this competition
   const enrolledTeams = useMemo(() => {
@@ -116,7 +129,7 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
     return map;
   }, [teams]);
 
-  // Calculate competition calendar structure — strictly reflects updated teamCount / enrolledTeams!
+  // Calculate competition calendar structure — supports both classic round-robin and custom matchdays (e.g. Champions 8 giornate)!
   const effectiveTeamCount = useMemo(() => {
     const raw =
       enrolledTeams.length > 0
@@ -126,12 +139,26 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
     return count % 2 === 0 ? count : count + 1;
   }, [selectedCompetition?.teamCount, enrolledTeams.length]);
 
-  const matchesPerDay = Math.floor(effectiveTeamCount / 2);
-  const andataDays = Math.max(1, effectiveTeamCount - 1);
-  const hasReturnLeg =
-    selectedCompetition?.hasReturnLeg !== undefined
-      ? selectedCompetition.hasReturnLeg
-      : true;
+  const useCustomCalendar = Boolean(selectedCompetition?.useCustomCalendar);
+  const matchesPerDay = useCustomCalendar
+    ? Math.max(
+        1,
+        selectedCompetition?.customMatchesPerDay ||
+          Math.floor(effectiveTeamCount / 2)
+      )
+    : Math.floor(effectiveTeamCount / 2);
+  const andataDays = useCustomCalendar
+    ? Math.max(
+        1,
+        selectedCompetition?.customMatchdaysCount ||
+          Math.max(1, effectiveTeamCount - 1)
+      )
+    : Math.max(1, effectiveTeamCount - 1);
+  const hasReturnLeg = useCustomCalendar
+    ? false
+    : selectedCompetition?.hasReturnLeg !== undefined
+    ? selectedCompetition.hasReturnLeg
+    : true;
   const totalDays = hasReturnLeg ? andataDays * 2 : andataDays;
 
   // Ensure selectedDay stays within bounds when switching competition or reducing teamCount
@@ -753,9 +780,10 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
                 type="button"
                 onClick={() => onOpenEditCompetitionWizard(selectedCompetition)}
                 className="px-4 py-3 rounded-xl border-2 border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-extrabold flex items-center gap-2 transition cursor-pointer"
+                title="Modifica numero squadre, numero giornate, fasi playoff e nomi squadre"
               >
                 <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                Squadre Iscritte ({enrolledTeams.length}/{effectiveTeamCount})
+                Formato & Squadre ({enrolledTeams.length}/{effectiveTeamCount})
               </button>
             )}
 
@@ -765,13 +793,124 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
               className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-black flex items-center gap-2 shadow-md shadow-emerald-600/20 transition cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
-              Nuovo Campionato
+              Nuova Competizione
             </button>
           </div>
         </div>
+
+        {/* PHASE SWITCHER: Fase a Campionato (Giornate) <-> Tabellone Eliminazione Diretta */}
+        {selectedCompetition && (
+          <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => setViewPhase('league')}
+                className={`px-4 py-2 rounded-lg text-xs font-extrabold flex items-center gap-2 transition cursor-pointer ${
+                  viewPhase === 'league'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Calendar className="w-4 h-4" />
+                Fase a Campionato / Giornate ({totalDays} Giornate)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedCompetition.hasKnockoutPhase) {
+                    onSaveCompetition({
+                      ...selectedCompetition,
+                      hasKnockoutPhase: true,
+                      knockoutRounds:
+                        selectedCompetition.knockoutRounds &&
+                        selectedCompetition.knockoutRounds.length > 0
+                          ? selectedCompetition.knockoutRounds
+                          : [
+                              'PLAYOFF',
+                              'ROUND_OF_16',
+                              'QUARTER_FINALS',
+                              'SEMI_FINALS',
+                              'FINAL',
+                            ],
+                    });
+                  }
+                  setViewPhase('knockout');
+                }}
+                className={`px-4 py-2 rounded-lg text-xs font-extrabold flex items-center gap-2 transition cursor-pointer ${
+                  viewPhase === 'knockout'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <GitMerge className="w-4 h-4" />
+                {selectedCompetition.hasKnockoutPhase
+                  ? '🏆 Tabellone Eliminazione Diretta (Playoff & Fasi Finali)'
+                  : '+ Attiva Tabellone Eliminazione Diretta / Playoff'}
+              </button>
+            </div>
+
+            {/* Quick Inline Custom Matchdays Counter & Hall of Fame Badge */}
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              {selectedCompetition.hallOfFame?.[season]?.winnerTeamId && (
+                <div className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-800 dark:text-amber-300 font-black flex items-center gap-1.5">
+                  <Crown className="w-4 h-4 text-amber-500" />
+                  <span>
+                    Campione {season}:{' '}
+                    {teamMap.get(
+                      selectedCompetition.hallOfFame[season].winnerTeamId
+                    )?.name || 'Vincitore'}
+                  </span>
+                </div>
+              )}
+
+              {viewPhase === 'league' && (
+                <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    N° Giornate:
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={totalDays}
+                    onChange={(e) => {
+                      const val = Math.max(
+                        1,
+                        Math.min(60, parseInt(e.target.value, 10) || 1)
+                      );
+                      onSaveCompetition({
+                        ...selectedCompetition,
+                        useCustomCalendar: true,
+                        hasReturnLeg: false,
+                        customMatchdaysCount: val,
+                        customMatchesPerDay: matchesPerDay,
+                      });
+                    }}
+                    title="Modifica liberamente il numero totale di giornate (es. 8 giornate per la Champions League o 38 per la Serie A)"
+                    className="w-14 px-1.5 py-0.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-center text-xs font-black text-emerald-600 dark:text-emerald-400"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* 2. AUTOMATIC NUMBERED MATCHDAY NAVIGATOR & DATE RANGE / JUMP BY DATE */}
+      {viewPhase === 'knockout' && selectedCompetition ? (
+        <KnockoutBracketView
+          competition={selectedCompetition}
+          season={season}
+          enrolledTeams={enrolledTeams}
+          allTeams={teams}
+          matches={matches}
+          onSaveCompetition={onSaveCompetition}
+          onUpsertMatches={onUpsertMatches}
+          onOpenMatchDetails={onOpenMatchDetails}
+        />
+      ) : (
+        <>
+          {/* 2. AUTOMATIC NUMBERED MATCHDAY NAVIGATOR & DATE RANGE / JUMP BY DATE */}
       <div className="bg-white dark:bg-studio-card border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-3">
@@ -1377,6 +1516,8 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };

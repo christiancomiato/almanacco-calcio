@@ -12,6 +12,67 @@ export type TeamSide = 'home' | 'away';
 
 export type MatchStatus = 'SCHEDULED' | 'PLAYED';
 
+export type CompetitionFormatMode =
+  | 'classic_league'
+  | 'custom_league_knockout'
+  | 'league_playoff'
+  | 'pure_knockout';
+
+export type KnockoutRoundType =
+  | 'PLAYOFF'
+  | 'ROUND_OF_16'
+  | 'QUARTER_FINALS'
+  | 'SEMI_FINALS'
+  | 'FINAL';
+
+export interface KnockoutTie {
+  id: string;
+  round: KnockoutRoundType;
+  slotIndex: number; // 0..7 for PLAYOFF/R16, 0..3 for QF, 0..1 for SF, 0 for FINAL
+  isTwoLegged: boolean;
+  team1Id: string; // Squadra A (casa all'andata)
+  team2Id: string; // Squadra B (trasferta all'andata, casa al ritorno)
+  leg1MatchId?: string; // Match ID in db.matches per marcatori/cartellini andata o gara unica
+  leg2MatchId?: string; // Match ID in db.matches per marcatori/cartellini ritorno
+  leg1Team1Score?: number | null;
+  leg1Team2Score?: number | null;
+  leg2Team1Score?: number | null;
+  leg2Team2Score?: number | null;
+  penaltiesTeam1?: number | null;
+  penaltiesTeam2?: number | null;
+  manualWinnerTeamId?: string;
+  dateLeg1?: string;
+  dateLeg2?: string;
+  notes?: string;
+}
+
+export type ZoneColorKey =
+  | 'emerald'
+  | 'sky'
+  | 'indigo'
+  | 'amber'
+  | 'orange'
+  | 'rose'
+  | 'purple'
+  | 'teal';
+
+export interface StandingsZoneRule {
+  id: string;
+  startPos: number; // 1-based inclusive
+  endPos: number; // 1-based inclusive
+  color: ZoneColorKey;
+  label: string; // es. "Qualificazione Ottavi", "Champions League", "Playoff", "Retrocessione"
+}
+
+export interface HallOfFameEntry {
+  season: string;
+  winnerTeamId: string;
+  runnerUpTeamId?: string;
+  topScorerPlayer?: string;
+  topScorerGoals?: number;
+  notes?: string;
+}
+
 export interface Competition {
   id: string;
   name: string;
@@ -21,9 +82,22 @@ export interface Competition {
   logoUrl?: string; // Cached data URL or remote URL
   isFavorite?: boolean;
   type?: 'league' | 'cup' | 'international';
-  teamCount?: number; // e.g., 20 teams
+  formatMode?: CompetitionFormatMode;
+  hasLeaguePhase?: boolean; // True if competition has a league/matchdays schedule
+  teamCount?: number; // e.g., 20 teams or 36 teams
   teamIds?: string[]; // Explicitly enrolled team IDs for this competition
   hasReturnLeg?: boolean; // True = Girone d'Andata + Girone di Ritorno automatico
+  useCustomCalendar?: boolean; // True = user sets customMatchdaysCount & customMatchesPerDay freely (e.g. Champions 8 giornate)
+  customMatchdaysCount?: number; // e.g., 8 matchdays in Champions League phase
+  customMatchesPerDay?: number; // e.g., 18 matches per matchday
+  hasKnockoutPhase?: boolean; // True = enables the visual Knockout Bracket (Tabellone Eliminazione Diretta)
+  knockoutRounds?: KnockoutRoundType[]; // Active rounds in bracket
+  knockoutLegConfig?: Partial<Record<KnockoutRoundType, 'single' | 'two_legs'>>;
+  knockoutPlayoffTiesCount?: number; // Number of playoff ties (e.g. 8 for Champions 16esimi, 4 for Serie B)
+  knockoutBrackets?: Record<string, KnockoutTie[]>; // Key: season -> list of bracket ties
+  standingsZones?: StandingsZoneRule[]; // Position-based colored banners in standings
+  teamZoneOverrides?: Record<string, { color: ZoneColorKey; label: string }>; // Key: `${season}::${teamId}` -> manual team banner color
+  hallOfFame?: Record<string, HallOfFameEntry>; // Key: season -> winner & honors
   season?: string; // Default season e.g. "2026/27"
   matchdayDateRanges?: Record<string, { startDate: string; endDate: string }>; // Key: `${season}::${day}`
   pointPenalties?: Record<string, { points: number; reason?: string }>; // Key: `${season}::${teamId}` -> penalty points to subtract
@@ -66,6 +140,8 @@ export interface Match {
   slotIndex?: number; // 0..(N/2 - 1) position within the matchday
   status?: MatchStatus; // 'SCHEDULED' (Da Giocare) | 'PLAYED' (Giocata)
   pairedMatchId?: string; // Link between Andata match and auto-generated Ritorno match
+  knockoutTieId?: string; // Link to a KnockoutTie in the competition bracket
+  knockoutLeg?: 1 | 2; // 1 = Andata / Gara Secca, 2 = Ritorno
   homeTeamId: string;
   homeTeamName: string;
   awayTeamId: string;

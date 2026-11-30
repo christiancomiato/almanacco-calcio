@@ -50,7 +50,7 @@ import { CompetitionWizardModal } from './components/CompetitionWizardModal';
 import { UpdateAndChangelogModal, UpdateModalInfo } from './components/UpdateAndChangelogModal';
 
 type ActiveTab = 'schedule' | 'entry' | 'history' | 'stats' | 'teams';
-const CURRENT_APP_VERSION = '1.2.0';
+const CURRENT_APP_VERSION = '1.3.0';
 
 export const App: React.FC = () => {
   const [db, setDb] = useState<DatabaseSchema>(DEFAULT_DATABASE);

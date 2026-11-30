@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  GitMerge,
+  Layers,
   ListChecks,
   Sparkles,
   Trophy,
@@ -8,7 +10,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Competition, Team } from '../types';
+import {
+  Competition,
+  CompetitionFormatMode,
+  KnockoutRoundType,
+  StandingsZoneRule,
+  Team,
+} from '../types';
 
 interface CompetitionWizardModalProps {
   isOpen: boolean;
@@ -23,7 +31,7 @@ interface CompetitionWizardModalProps {
   ) => void;
 }
 
-const TEAM_COUNT_PRESETS = [20, 18, 16, 14, 12, 10, 8, 6, 4];
+const TEAM_COUNT_PRESETS = [36, 32, 24, 20, 18, 16, 14, 12, 10, 8, 4];
 
 const PALETTE_COLORS = [
   { primary: '#0284c7', secondary: '#ffffff' },
@@ -36,10 +44,47 @@ const PALETTE_COLORS = [
   { primary: '#0f172a', secondary: '#f8fafc' },
 ];
 
+const ALL_KNOCKOUT_ROUNDS: {
+  key: KnockoutRoundType;
+  label: string;
+  shortDesc: string;
+  defaultLegs: 'single' | 'two_legs';
+}[] = [
+  {
+    key: 'PLAYOFF',
+    label: 'Spareggi / Playoff',
+    shortDesc: 'Turno preliminare / 16esimi',
+    defaultLegs: 'two_legs',
+  },
+  {
+    key: 'ROUND_OF_16',
+    label: 'Ottavi di Finale',
+    shortDesc: '8 sfide (16 squadre)',
+    defaultLegs: 'two_legs',
+  },
+  {
+    key: 'QUARTER_FINALS',
+    label: 'Quarti di Finale',
+    shortDesc: '4 sfide (8 squadre)',
+    defaultLegs: 'two_legs',
+  },
+  {
+    key: 'SEMI_FINALS',
+    label: 'Semifinali',
+    shortDesc: '2 sfide (4 squadre)',
+    defaultLegs: 'two_legs',
+  },
+  {
+    key: 'FINAL',
+    label: 'Finale Trofeo',
+    shortDesc: 'Finalissima',
+    defaultLegs: 'single',
+  },
+];
+
 export function formatTeamDisplayName(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
-  // If user typed all lowercase (e.g. "inter" or "real madrid"), capitalize each word's first letter
   if (trimmed === trimmed.toLowerCase()) {
     return trimmed
       .split(/\s+/)
@@ -61,8 +106,34 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
   const [country, setCountry] = useState('Italia');
   const [season, setSeason] = useState(defaultSeason || '2026/27');
   const [accentColor, setAccentColor] = useState('#0284c7');
+  const [formatMode, setFormatMode] =
+    useState<CompetitionFormatMode>('classic_league');
+
   const [teamCount, setTeamCount] = useState(20);
+  const [hasLeaguePhase, setHasLeaguePhase] = useState(true);
   const [hasReturnLeg, setHasReturnLeg] = useState(true);
+  const [useCustomCalendar, setUseCustomCalendar] = useState(false);
+  const [customMatchdaysCount, setCustomMatchdaysCount] = useState(8);
+  const [customMatchesPerDay, setCustomMatchesPerDay] = useState(10);
+
+  const [hasKnockoutPhase, setHasKnockoutPhase] = useState(false);
+  const [knockoutRounds, setKnockoutRounds] = useState<KnockoutRoundType[]>([
+    'PLAYOFF',
+    'ROUND_OF_16',
+    'QUARTER_FINALS',
+    'SEMI_FINALS',
+    'FINAL',
+  ]);
+  const [knockoutLegConfig, setKnockoutLegConfig] = useState<
+    Partial<Record<KnockoutRoundType, 'single' | 'two_legs'>>
+  >({
+    PLAYOFF: 'two_legs',
+    ROUND_OF_16: 'two_legs',
+    QUARTER_FINALS: 'two_legs',
+    SEMI_FINALS: 'two_legs',
+    FINAL: 'single',
+  });
+
   const [teamNames, setTeamNames] = useState<string[]>(Array(20).fill(''));
   const [slotTeamIds, setSlotTeamIds] = useState<(string | null)[]>(
     Array(20).fill(null)
@@ -94,25 +165,80 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
       );
       const evenCount = count % 2 === 0 ? count : count + 1;
       setTeamCount(evenCount);
+      setFormatMode(editingCompetition.formatMode || 'classic_league');
+      setHasLeaguePhase(
+        editingCompetition.hasLeaguePhase !== undefined
+          ? editingCompetition.hasLeaguePhase
+          : true
+      );
       setHasReturnLeg(
         editingCompetition.hasReturnLeg !== undefined
           ? editingCompetition.hasReturnLeg
           : true
       );
+      setUseCustomCalendar(Boolean(editingCompetition.useCustomCalendar));
+      setCustomMatchdaysCount(
+        editingCompetition.customMatchdaysCount || Math.max(1, evenCount - 1)
+      );
+      setCustomMatchesPerDay(
+        editingCompetition.customMatchesPerDay || Math.floor(evenCount / 2)
+      );
+      setHasKnockoutPhase(Boolean(editingCompetition.hasKnockoutPhase));
+      setKnockoutRounds(
+        editingCompetition.knockoutRounds &&
+          editingCompetition.knockoutRounds.length > 0
+          ? editingCompetition.knockoutRounds
+          : ['ROUND_OF_16', 'QUARTER_FINALS', 'SEMI_FINALS', 'FINAL']
+      );
+      setKnockoutLegConfig(
+        editingCompetition.knockoutLegConfig || {
+          PLAYOFF: 'two_legs',
+          ROUND_OF_16: 'two_legs',
+          QUARTER_FINALS: 'two_legs',
+          SEMI_FINALS: 'two_legs',
+          FINAL: 'single',
+        }
+      );
 
       setTeamNames(
-        Array.from({ length: evenCount }, (_, idx) => enrolledPairs[idx]?.name || '')
+        Array.from(
+          { length: evenCount },
+          (_, idx) => enrolledPairs[idx]?.name || ''
+        )
       );
       setSlotTeamIds(
-        Array.from({ length: evenCount }, (_, idx) => enrolledPairs[idx]?.id || null)
+        Array.from(
+          { length: evenCount },
+          (_, idx) => enrolledPairs[idx]?.id || null
+        )
       );
     } else {
       setName('');
       setCountry('Italia');
       setSeason(defaultSeason || '2026/27');
       setAccentColor('#0284c7');
+      setFormatMode('classic_league');
       setTeamCount(20);
+      setHasLeaguePhase(true);
       setHasReturnLeg(true);
+      setUseCustomCalendar(false);
+      setCustomMatchdaysCount(8);
+      setCustomMatchesPerDay(10);
+      setHasKnockoutPhase(false);
+      setKnockoutRounds([
+        'PLAYOFF',
+        'ROUND_OF_16',
+        'QUARTER_FINALS',
+        'SEMI_FINALS',
+        'FINAL',
+      ]);
+      setKnockoutLegConfig({
+        PLAYOFF: 'two_legs',
+        ROUND_OF_16: 'two_legs',
+        QUARTER_FINALS: 'two_legs',
+        SEMI_FINALS: 'two_legs',
+        FINAL: 'single',
+      });
       setTeamNames(Array(20).fill(''));
       setSlotTeamIds(Array(20).fill(null));
     }
@@ -121,15 +247,115 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
   if (!isOpen) return null;
 
   const handleChangeTeamCount = (newCountRaw: number) => {
-    const clamped = Math.max(2, Math.min(40, newCountRaw));
+    const clamped = Math.max(2, Math.min(64, newCountRaw));
     const evenCount = clamped % 2 === 0 ? clamped : clamped + 1;
     setTeamCount(evenCount);
+    setCustomMatchesPerDay(Math.floor(evenCount / 2));
     setTeamNames((prev) =>
       Array.from({ length: evenCount }, (_, i) => prev[i] || '')
     );
     setSlotTeamIds((prev) =>
       Array.from({ length: evenCount }, (_, i) => prev[i] || null)
     );
+  };
+
+  // Apply 1-Click Format Presets
+  const applyFormatPreset = (mode: CompetitionFormatMode) => {
+    setFormatMode(mode);
+    if (mode === 'classic_league') {
+      setHasLeaguePhase(true);
+      setUseCustomCalendar(false);
+      setHasReturnLeg(true);
+      setHasKnockoutPhase(false);
+      if (teamCount === 36) handleChangeTeamCount(20);
+    } else if (mode === 'custom_league_knockout') {
+      // Champions / Europa League modern format
+      setHasLeaguePhase(true);
+      setUseCustomCalendar(true);
+      setHasReturnLeg(false);
+      handleChangeTeamCount(36);
+      setCustomMatchdaysCount(8);
+      setCustomMatchesPerDay(18);
+      setHasKnockoutPhase(true);
+      setKnockoutRounds([
+        'PLAYOFF',
+        'ROUND_OF_16',
+        'QUARTER_FINALS',
+        'SEMI_FINALS',
+        'FINAL',
+      ]);
+      setKnockoutLegConfig({
+        PLAYOFF: 'two_legs',
+        ROUND_OF_16: 'two_legs',
+        QUARTER_FINALS: 'two_legs',
+        SEMI_FINALS: 'two_legs',
+        FINAL: 'single',
+      });
+      if (!name.trim()) {
+        setName('UEFA Champions League');
+        setCountry('Europa');
+        setAccentColor('#1d4ed8');
+      }
+    } else if (mode === 'league_playoff') {
+      // Serie B / Campionato + Playoff
+      setHasLeaguePhase(true);
+      setUseCustomCalendar(false);
+      setHasReturnLeg(true);
+      setHasKnockoutPhase(true);
+      setKnockoutRounds(['QUARTER_FINALS', 'SEMI_FINALS', 'FINAL']);
+      setKnockoutLegConfig({
+        QUARTER_FINALS: 'single',
+        SEMI_FINALS: 'two_legs',
+        FINAL: 'two_legs',
+      });
+    } else if (mode === 'pure_knockout') {
+      // Coppa a Eliminazione Diretta
+      setHasLeaguePhase(true);
+      setUseCustomCalendar(true);
+      setHasReturnLeg(false);
+      setCustomMatchdaysCount(5);
+      setHasKnockoutPhase(true);
+      setKnockoutRounds([
+        'ROUND_OF_16',
+        'QUARTER_FINALS',
+        'SEMI_FINALS',
+        'FINAL',
+      ]);
+      setKnockoutLegConfig({
+        ROUND_OF_16: 'single',
+        QUARTER_FINALS: 'single',
+        SEMI_FINALS: 'two_legs',
+        FINAL: 'single',
+      });
+    }
+  };
+
+  const toggleKnockoutRound = (roundKey: KnockoutRoundType) => {
+    setKnockoutRounds((prev) => {
+      const exists = prev.includes(roundKey);
+      const next = exists
+        ? prev.filter((r) => r !== roundKey)
+        : [...prev, roundKey];
+      // Preserve canonical order
+      const order: KnockoutRoundType[] = [
+        'PLAYOFF',
+        'ROUND_OF_16',
+        'QUARTER_FINALS',
+        'SEMI_FINALS',
+        'FINAL',
+      ];
+      return order.filter((r) => next.includes(r));
+    });
+  };
+
+  const setRoundLegs = (
+    roundKey: KnockoutRoundType,
+    legs: 'single' | 'two_legs'
+  ) => {
+    setKnockoutLegConfig((prev) => ({
+      ...prev,
+      [roundKey]: legs,
+    }));
   };
 
   const handleTeamSlotChange = (index: number, value: string) => {
@@ -180,9 +406,14 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
   };
 
   const filledTeamsCount = teamNames.filter((n) => n.trim().length > 0).length;
-  const matchesPerDay = Math.floor(teamCount / 2);
-  const andataDays = Math.max(1, teamCount - 1);
-  const totalDays = hasReturnLeg ? andataDays * 2 : andataDays;
+  const matchesPerDay = useCustomCalendar
+    ? Math.max(1, customMatchesPerDay)
+    : Math.floor(teamCount / 2);
+  const andataDays = useCustomCalendar
+    ? Math.max(1, customMatchdaysCount)
+    : Math.max(1, teamCount - 1);
+  const totalDays =
+    !useCustomCalendar && hasReturnLeg ? andataDays * 2 : andataDays;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,7 +421,7 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
 
     if (!name.trim()) {
       setErrorMsg(
-        'Inserisci il nome del campionato o della competizione (es. Serie A, Serie B, Premier League).'
+        'Inserisci il nome del campionato o della competizione (es. Serie A, Champions League, Coppa Italia).'
       );
       return;
     }
@@ -204,11 +435,10 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
       .filter((s) => s.name.length > 0);
 
     if (activeSlots.length < 2) {
-      setErrorMsg('Inserisci almeno 2 squadre partecipanti al campionato.');
+      setErrorMsg('Inserisci almeno 2 squadre partecipanti alla competizione.');
       return;
     }
 
-    // Check duplicate team names inside the same competition
     const seen = new Set<string>();
     for (const s of activeSlots) {
       const lower = s.name.toLowerCase();
@@ -231,12 +461,9 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
 
     activeSlots.forEach((slot, idx) => {
       const tName = slot.name;
-      // 1. Check if this slot already belonged to an existing team ID
       const teamBySlotId = slot.originalId
         ? allTeams.find((t) => t.id === slot.originalId)
         : undefined;
-
-      // 2. Or check if a team with this name (case-insensitive) exists in the database
       const teamByName = allTeams.find(
         (t) => t.name.trim().toLowerCase() === tName.toLowerCase()
       );
@@ -245,7 +472,6 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
 
       if (targetExistingTeam) {
         enrolledTeamIds.push(targetExistingTeam.id);
-        // If the user changed the name or fixed lowercase/uppercase (e.g. "napoli" -> "Napoli"), update the existing Team!
         if (targetExistingTeam.name !== tName) {
           updatedExistingTeams.push({
             ...targetExistingTeam,
@@ -280,27 +506,129 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
 
     const finalTeamCount = teamCount % 2 === 0 ? teamCount : teamCount + 1;
 
+    // Auto-create smart standingsZones if creating a new competition
+    let defaultZones: StandingsZoneRule[] | undefined =
+      editingCompetition?.standingsZones;
+    if (!defaultZones) {
+      if (formatMode === 'custom_league_knockout') {
+        defaultZones = [
+          {
+            id: 'z-r16',
+            startPos: 1,
+            endPos: 8,
+            color: 'emerald',
+            label: 'Qualificazione Ottavi',
+          },
+          {
+            id: 'z-po',
+            startPos: 9,
+            endPos: 24,
+            color: 'amber',
+            label: 'Spareggi Playoff',
+          },
+          {
+            id: 'z-out',
+            startPos: 25,
+            endPos: finalTeamCount,
+            color: 'rose',
+            label: 'Eliminate',
+          },
+        ];
+      } else if (formatMode === 'league_playoff') {
+        defaultZones = [
+          {
+            id: 'z-prom',
+            startPos: 1,
+            endPos: 2,
+            color: 'emerald',
+            label: 'Promozione Diretta',
+          },
+          {
+            id: 'z-po',
+            startPos: 3,
+            endPos: 8,
+            color: 'amber',
+            label: 'Qualificazione Playoff',
+          },
+          {
+            id: 'z-rel',
+            startPos: Math.max(1, finalTeamCount - 2),
+            endPos: finalTeamCount,
+            color: 'rose',
+            label: 'Retrocessione',
+          },
+        ];
+      } else if (formatMode === 'classic_league' && finalTeamCount >= 16) {
+        defaultZones = [
+          {
+            id: 'z-ucl',
+            startPos: 1,
+            endPos: 4,
+            color: 'sky',
+            label: 'Champions League',
+          },
+          {
+            id: 'z-uel',
+            startPos: 5,
+            endPos: 6,
+            color: 'orange',
+            label: 'Coppe Europee',
+          },
+          {
+            id: 'z-rel',
+            startPos: finalTeamCount - 2,
+            endPos: finalTeamCount,
+            color: 'rose',
+            label: 'Retrocessione',
+          },
+        ];
+      }
+    }
+
     const savedComp: Competition = {
+      ...editingCompetition,
       id: compId,
       name: formatTeamDisplayName(name),
-      shortName: name
-        .trim()
-        .split(/\s+/)
-        .map((w) => w[0])
-        .join('')
-        .slice(0, 3)
-        .toUpperCase(),
+      shortName:
+        name
+          .trim()
+          .split(/\s+/)
+          .map((w) => w[0])
+          .join('')
+          .slice(0, 3)
+          .toUpperCase() || 'CMP',
       country: country.trim() || 'Italia',
       accentColor,
       logoUrl: editingCompetition?.logoUrl,
       isFavorite: true,
-      type: 'league',
+      type:
+        formatMode === 'pure_knockout'
+          ? 'cup'
+          : formatMode === 'custom_league_knockout'
+          ? 'international'
+          : 'league',
+      formatMode,
+      hasLeaguePhase,
       teamCount: finalTeamCount,
-      hasReturnLeg,
+      hasReturnLeg: useCustomCalendar ? false : hasReturnLeg,
+      useCustomCalendar,
+      customMatchdaysCount: useCustomCalendar
+        ? Math.max(1, customMatchdaysCount)
+        : undefined,
+      customMatchesPerDay: useCustomCalendar
+        ? Math.max(1, customMatchesPerDay)
+        : undefined,
+      hasKnockoutPhase,
+      knockoutRounds: hasKnockoutPhase ? knockoutRounds : undefined,
+      knockoutLegConfig: hasKnockoutPhase ? knockoutLegConfig : undefined,
+      standingsZones: defaultZones,
       season: season.trim() || defaultSeason,
       teamIds: enrolledTeamIds,
       matchdayDateRanges: editingCompetition?.matchdayDateRanges,
       pointPenalties: editingCompetition?.pointPenalties,
+      knockoutBrackets: editingCompetition?.knockoutBrackets,
+      teamZoneOverrides: editingCompetition?.teamZoneOverrides,
+      hallOfFame: editingCompetition?.hallOfFame,
     };
 
     onSaveCompetitionWithTeams(
@@ -313,7 +641,7 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-2xl max-w-5xl w-full overflow-hidden flex flex-col max-h-[94vh]">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -323,11 +651,11 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
             <div>
               <h2 className="text-xl font-black">
                 {editingCompetition
-                  ? `Configura Campionato & Squadre — ${editingCompetition.name}`
-                  : 'Crea Nuovo Campionato / Competizione'}
+                  ? `Configura Competizione, Formato & Squadre — ${editingCompetition.name}`
+                  : 'Crea Nuova Competizione (Campionato, Champions, Playoff o Coppa)'}
               </h2>
               <p className="text-xs text-emerald-100">
-                Imposta il numero di squadre e modifica liberamente i loro nomi (incluse maiuscole e minuscole).
+                Totale autonomia: scegli il numero di squadre, il numero di giornate e attiva il Tabellone a Eliminazione Diretta.
               </p>
             </div>
           </div>
@@ -341,7 +669,10 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 overflow-y-auto p-6 space-y-6"
+        >
           <datalist id="wizard-existing-teams">
             {allTeams.map((t) => (
               <option key={t.id} value={t.name} />
@@ -354,17 +685,105 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
             </div>
           )}
 
+          {/* 1-CLICK FORMAT PRESETS */}
+          <div className="space-y-2">
+            <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              1. Scegli il Modello di Competizione (oppure personalizza liberamente sotto)
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <button
+                type="button"
+                onClick={() => applyFormatPreset('classic_league')}
+                className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                  formatMode === 'classic_league'
+                    ? 'bg-emerald-600/10 border-emerald-500 ring-2 ring-emerald-500/30'
+                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-emerald-500/50'
+                }`}
+              >
+                <div className="text-xs font-black text-slate-900 dark:text-white flex items-center justify-between">
+                  <span>🏆 Campionato Classico</span>
+                  {formatMode === 'classic_league' && (
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Es. Serie A, Premier League. Girone d&apos;Andata + Ritorno automatico.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => applyFormatPreset('custom_league_knockout')}
+                className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                  formatMode === 'custom_league_knockout'
+                    ? 'bg-indigo-600/10 border-indigo-500 ring-2 ring-indigo-500/30'
+                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-indigo-500/50'
+                }`}
+              >
+                <div className="text-xs font-black text-slate-900 dark:text-white flex items-center justify-between">
+                  <span>⭐ Stile Champions League</span>
+                  {formatMode === 'custom_league_knockout' && (
+                    <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Fase a Campionato (es. 36 squadre, 8 giornate) + Playoff + Tabellone Finale.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => applyFormatPreset('league_playoff')}
+                className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                  formatMode === 'league_playoff'
+                    ? 'bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/30'
+                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-amber-500/50'
+                }`}
+              >
+                <div className="text-xs font-black text-slate-900 dark:text-white flex items-center justify-between">
+                  <span>⚔️ Campionato + Playoff</span>
+                  {formatMode === 'league_playoff' && (
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Es. Serie B, Serie C. Campionato regolare + Tabellone Playoff promozione.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => applyFormatPreset('pure_knockout')}
+                className={`p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                  formatMode === 'pure_knockout'
+                    ? 'bg-sky-500/10 border-sky-500 ring-2 ring-sky-500/30'
+                    : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-sky-500/50'
+                }`}
+              >
+                <div className="text-xs font-black text-slate-900 dark:text-white flex items-center justify-between">
+                  <span>🏅 Coppa / Eliminazione Diretta</span>
+                  {formatMode === 'pure_knockout' && (
+                    <span className="w-2 h-2 rounded-full bg-sky-500" />
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Es. Coppa Italia, Mondiali. Tabellone visuale Ottavi, Quarti, Semifinali e Finale.
+                </p>
+              </button>
+            </div>
+          </div>
+
           {/* Section 1: Competition Info & Number of Teams */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 bg-slate-50 dark:bg-slate-800/60 p-5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80">
             <div className="md:col-span-5">
               <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                1. Nome del Campionato *
+                2. Nome della Competizione *
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Es. Serie A, Serie B, Premier League..."
+                placeholder="Es. Serie A, Champions League, Serie B..."
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 autoFocus
               />
@@ -378,7 +797,7 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
                 type="text"
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
-                placeholder="Es. Italia"
+                placeholder="Es. Italia, Europa"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
@@ -408,11 +827,11 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
               />
             </div>
 
-            {/* Number of Teams Selector */}
-            <div className="md:col-span-7 pt-2">
+            {/* Number of Teams Selector + Custom Number Input */}
+            <div className="md:col-span-12 pt-2">
               <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-1.5">
                 <Users className="w-4 h-4 text-emerald-600" />
-                2. Numero di Squadre nel Campionato
+                3. Numero di Squadre Partecipanti (Scegli rapido o digita qualsiasi numero)
               </label>
               <div className="flex flex-wrap items-center gap-1.5">
                 {TEAM_COUNT_PRESETS.map((preset) => (
@@ -429,27 +848,184 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
                     {preset} Squadre
                   </button>
                 ))}
+
+                <div className="flex items-center gap-1.5 ml-2 pl-2 border-l border-slate-300 dark:border-slate-700">
+                  <span className="text-xs font-bold text-slate-500">
+                    Personalizzato:
+                  </span>
+                  <input
+                    type="number"
+                    min={2}
+                    max={64}
+                    step={2}
+                    value={teamCount}
+                    onChange={(e) =>
+                      handleChangeTeamCount(parseInt(e.target.value, 10) || 20)
+                    }
+                    className="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-black text-center text-emerald-600 dark:text-emerald-400"
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Return Leg Toggle */}
-            <div className="md:col-span-5 pt-2 flex flex-col justify-end">
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={hasReturnLeg}
-                  onChange={(e) => setHasReturnLeg(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded accent-emerald-600"
-                />
-                <div className="text-xs">
-                  <div className="font-extrabold text-emerald-950 dark:text-emerald-200">
-                    Genera Girone di Ritorno Automatico
-                  </div>
-                  <div className="text-emerald-800/80 dark:text-emerald-300/80 text-[11px]">
-                    Inverte automaticamente Casa/Ospite per le giornate di ritorno
-                  </div>
+            {/* League Phase & Custom Matchdays Configuration */}
+            <div className="md:col-span-6 pt-3">
+              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3 h-full">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Layers className="w-4 h-4" />
+                    Fase a Campionato / Giornate
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useCustomCalendar}
+                      onChange={(e) => setUseCustomCalendar(e.target.checked)}
+                      className="w-4 h-4 rounded accent-emerald-600"
+                    />
+                    <span>Numero Giornate Personalizzato</span>
+                  </label>
                 </div>
-              </label>
+
+                {!useCustomCalendar ? (
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={hasReturnLeg}
+                      onChange={(e) => setHasReturnLeg(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded accent-emerald-600"
+                    />
+                    <div className="text-xs">
+                      <div className="font-extrabold text-emerald-950 dark:text-emerald-200">
+                        Girone d&apos;Andata + Ritorno Automatico
+                      </div>
+                      <div className="text-emerald-800/80 dark:text-emerald-300/80 text-[11px]">
+                        {teamCount - 1} giornate d&apos;andata +{' '}
+                        {hasReturnLeg ? `${teamCount - 1} di ritorno` : 'solo andata'}
+                      </div>
+                    </div>
+                  </label>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                        Totale Giornate (es. 8 in Champions)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={customMatchdaysCount}
+                        onChange={(e) =>
+                          setCustomMatchdaysCount(
+                            Math.max(1, parseInt(e.target.value, 10) || 1)
+                          )
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-black text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                        Partite per Giornata (es. 18)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={32}
+                        value={customMatchesPerDay}
+                        onChange={(e) =>
+                          setCustomMatchesPerDay(
+                            Math.max(1, parseInt(e.target.value, 10) || 1)
+                          )
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-black text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Knockout Phase / Bracket Configuration */}
+            <div className="md:col-span-6 pt-3">
+              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3 h-full">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+                    <GitMerge className="w-4 h-4" />
+                    Fase a Eliminazione Diretta (Tabellone)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={hasKnockoutPhase}
+                    onChange={(e) => setHasKnockoutPhase(e.target.checked)}
+                    className="w-4 h-4 rounded accent-indigo-600"
+                  />
+                </label>
+
+                {!hasKnockoutPhase ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Spunta la casella per attivare il <strong>Tabellone Visivo</strong> con Spareggi Playoff, Ottavi, Quarti, Semifinali e Finale (perfetto per Champions League, Serie B Playoff o Coppe).
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                      Seleziona i turni presenti nel Tabellone e la formula:
+                    </div>
+                    {ALL_KNOCKOUT_ROUNDS.map((r) => {
+                      const isSelected = knockoutRounds.includes(r.key);
+                      const legs =
+                        knockoutLegConfig[r.key] || r.defaultLegs;
+                      return (
+                        <div
+                          key={r.key}
+                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs ${
+                            isSelected
+                              ? 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-800'
+                              : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 opacity-60'
+                          }`}
+                        >
+                          <label className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleKnockoutRound(r.key)}
+                              className="w-3.5 h-3.5 rounded accent-indigo-600"
+                            />
+                            <span>{r.label}</span>
+                          </label>
+
+                          {isSelected && (
+                            <div className="inline-flex rounded-lg bg-white dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700 text-[10px] font-extrabold">
+                              <button
+                                type="button"
+                                onClick={() => setRoundLegs(r.key, 'two_legs')}
+                                className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                                  legs === 'two_legs'
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                Andata/Ritorno
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRoundLegs(r.key, 'single')}
+                                className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                                  legs === 'single'
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                Gara Secca
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Live Calendar Formula Summary */}
@@ -458,23 +1034,19 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-emerald-400" />
                   <span>
-                    Struttura Calendario: <strong>{teamCount} Squadre</strong> ={' '}
+                    Riepilogo Formato: <strong>{teamCount} Squadre</strong> •{' '}
                     <strong className="text-emerald-400">
-                      {matchesPerDay} partite per ogni Giornata
+                      {totalDays} Giornate ({matchesPerDay} partite/giornata)
                     </strong>
                   </span>
                 </div>
                 <div className="text-slate-300">
-                  {hasReturnLeg ? (
-                    <>
-                      <strong>{andataDays} Giornate d&apos;Andata</strong> +{' '}
-                      <strong>{andataDays} di Ritorno</strong> ={' '}
-                      <strong className="text-amber-400">{totalDays} Giornate Totali</strong>
-                    </>
+                  {hasKnockoutPhase ? (
+                    <span className="text-indigo-300 font-extrabold">
+                      + 🏆 Tabellone Eliminazione Diretta ({knockoutRounds.length} turni attivi)
+                    </span>
                   ) : (
-                    <>
-                      <strong className="text-amber-400">{totalDays} Giornate Totali</strong> (Solo Andata)
-                    </>
+                    <span>Solo Campionato a Punti</span>
                   )}
                 </div>
               </div>
@@ -487,7 +1059,8 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
               <div>
                 <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-2">
                   <ListChecks className="w-4 h-4 text-emerald-600" />
-                  3. Elenco delle {teamCount} Squadre Iscritte ({filledTeamsCount}/{teamCount} inserite)
+                  4. Elenco delle {teamCount} Squadre Iscritte ({filledTeamsCount}/
+                  {teamCount} inserite)
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Puoi modificare liberamente qualsiasi nome anche se già inserito (es. correggere minuscole/maiuscole).
@@ -559,8 +1132,8 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
             >
               <CheckCircle2 className="w-5 h-5" />
               {editingCompetition
-                ? 'Salva Modifiche al Campionato'
-                : 'Crea Campionato e Calendario Giornate'}
+                ? 'Salva Modifiche alla Competizione'
+                : 'Crea Competizione'}
             </button>
           </div>
         </form>
