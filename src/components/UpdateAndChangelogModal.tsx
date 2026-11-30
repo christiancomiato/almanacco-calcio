@@ -28,6 +28,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_HISTORY: ChangelogRelease[] = [
   {
+    version: '1.4.0',
+    date: 'Novembre 2026',
+    title: 'Campo Tattico con Carte Giocatori Drag & Drop, Visuale Elenco Verticale, Spettatori & Squadre Preferite',
+    highlights: [
+      '🏟️ Campo da Calcio Tattico con Carte Giocatori & Scambio "Carta su Carta": nella scheda partita puoi schierare le formazioni di entrambe le squadre scegliendo il modulo tattico (4-3-3, 3-5-2, 4-4-2, 4-2-3-1, ecc.) e trascinando le carte dei giocatori! Trascina una carta sopra un’altra carta per scambiarle subito di posto, o trascina dalla panchina/rosa memorizzata.',
+      '📋 Switch "Visuale Campo" ↔ "Visuale Elenco Verticale": un comodo pulsante sopra il campo permette di passare istantaneamente dal prato verde con le carte all’elenco verticale contrapposto con linea divisoria centrale e il riquadro Info Partita (Stadio, Spettatori, Arbitro, MVP e Note) subito sotto.',
+      '⚡ Tasto "Ultima Formazione", Palloni/Cartellini Live sulle Carte, Capitano (C) & MVP: ricarica con 1 clic l’ultima formazione giocata dalla squadra, assegna fascia da Capitano e stella MVP, e aggiungi gol (+⚽) o cartellini (+🟨) direttamente cliccando sulla carta del giocatore.',
+      '👥 Spettatori Presenti allo Stadio & ⭐ Squadre Preferite: nuovo campo per registrare il pubblico presente allo stadio accanto al nome dello stadio, e stellina "⭐ Preferita" per mettere in evidenza e filtrare le tue squadre del cuore.',
+    ],
+  },
+  {
     version: '1.3.0',
     date: 'Novembre 2026',
     title: 'Tornei Stile Champions League, Tabellone Eliminazione Diretta, Fasce Colorate in Classifica & Scheda Squadra',

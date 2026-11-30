@@ -103,12 +103,45 @@ export interface Competition {
   pointPenalties?: Record<string, { points: number; reason?: string }>; // Key: `${season}::${teamId}` -> penalty points to subtract
 }
 
+export type PlayerRole = 'POR' | 'DIF' | 'CEN' | 'ATT';
+
+export interface SquadPlayer {
+  id: string;
+  name: string;
+  jerseyNumber?: number;
+  role: PlayerRole;
+}
+
+export interface LineupPlayerSlot {
+  slotIndex: number; // 0..10 per gli 11 titolari
+  playerName: string;
+  jerseyNumber?: number;
+  role: PlayerRole;
+  isCaptain?: boolean;
+  isMvp?: boolean;
+  subbedOutMinute?: number;
+  subbedInPlayerName?: string;
+  // Coordinate personalizzate sul campo (0..100) se trascinato liberamente
+  customX?: number;
+  customY?: number;
+}
+
+export interface TeamMatchLineup {
+  formation: string; // es. "4-3-3", "3-5-2", "4-4-2", "4-2-3-1"
+  coachName?: string;
+  starters: LineupPlayerSlot[]; // 11 slot titolari
+  bench: LineupPlayerSlot[]; // carte in panchina
+}
+
 export interface Team {
   id: string;
   name: string;
   shortCode: string; // e.g. INT, MIL, JUV
   cityOrCountry?: string;
   stadium?: string; // Default home stadium of this team (auto-remembered and editable)
+  coachName?: string; // Default coach (auto-remembered)
+  defaultFormation?: string; // Default tactical formation e.g. "4-3-3"
+  roster?: SquadPlayer[]; // Auto-remembered squad players with jersey number & role
   primaryColor: string;
   secondaryColor: string;
   logoUrl?: string; // Cached data URL or remote URL
@@ -151,7 +184,11 @@ export interface Match {
   homeHalfTimeScore?: number;
   awayHalfTimeScore?: number;
   events: MatchEvent[];
+  homeLineup?: TeamMatchLineup;
+  awayLineup?: TeamMatchLineup;
+  mvpPlayerName?: string;
   stadium?: string;
+  attendance?: number; // Spettatori presenti allo stadio
   referee?: string;
   notes?: string;
   rating?: number; // 1-5 stars

@@ -11,12 +11,14 @@ import {
   Star,
   Trash2,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { Competition, Match, MatchEvent, Team } from '../types';
 import { CompetitionBadge, TeamCrest } from './TeamCrest';
 import { formatEventShortBadgeIt, formatMinute } from '../services/excelService';
 import { getTeamsForCompetition } from '../data/seedData';
+import { MatchLineupPitchView, normalizeLineup } from './MatchLineupPitchView';
 
 interface MatchHistoryViewProps {
   matches: Match[];
@@ -72,6 +74,9 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [expandedLineupMatchId, setExpandedLineupMatchId] = useState<string | null>(
+    null
+  );
 
   const teamMap = useMemo(() => {
     const map = new Map<string, Team>();
@@ -86,9 +91,21 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
   }, [competitions]);
 
   const availableTeamsForFilter = useMemo(() => {
-    if (filterCompetitionId === 'ALL') return teams;
-    return getTeamsForCompetition(filterCompetitionId, competitions, teams);
+    const base =
+      filterCompetitionId === 'ALL'
+        ? teams
+        : getTeamsForCompetition(filterCompetitionId, competitions, teams);
+    return [...base].sort((a, b) => {
+      if (Boolean(a.isFavorite) !== Boolean(b.isFavorite)) {
+        return a.isFavorite ? -1 : 1;
+      }
+      return a.name.localeCompare(b.name, 'it');
+    });
   }, [filterCompetitionId, competitions, teams]);
+
+  const favoriteTeamIdsSet = useMemo(() => {
+    return new Set(teams.filter((t) => Boolean(t.isFavorite)).map((t) => t.id));
+  }, [teams]);
 
   const availableSeasons = useMemo(() => {
     const s = new Set<string>();
@@ -105,7 +122,14 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
         const isScheduled = m.status === 'SCHEDULED';
         if (filterCompetitionId !== 'ALL' && m.competitionId !== filterCompetitionId) return false;
         if (filterSeason !== 'ALL' && m.season !== filterSeason) return false;
-        if (
+        if (filterTeamId === 'FAVORITES') {
+          if (
+            !favoriteTeamIdsSet.has(m.homeTeamId) &&
+            !favoriteTeamIdsSet.has(m.awayTeamId)
+          ) {
+            return false;
+          }
+        } else if (
           filterTeamId !== 'ALL' &&
           m.homeTeamId !== filterTeamId &&
           m.awayTeamId !== filterTeamId
@@ -318,8 +342,10 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
             <option value="ALL">
               🛡️ Tutte le Squadre ({availableTeamsForFilter.length})
             </option>
+            <option value="FAVORITES">⭐ Solo Squadre Preferite</option>
             {availableTeamsForFilter.map((t) => (
               <option key={t.id} value={t.id}>
+                {t.isFavorite ? '⭐ ' : ''}
                 {t.name}
               </option>
             ))}
@@ -579,8 +605,15 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
                   </div>
                 </div>
 
-                {/* Events & Notes Sub-Footer */}
-                {(m.events.length > 0 || m.notes || m.stadium || m.referee) && (
+                {/* Events, Attendance, MVP, Lineups & Notes Sub-Footer */}
+                {(m.events.length > 0 ||
+                  m.notes ||
+                  m.stadium ||
+                  m.attendance ||
+                  m.referee ||
+                  m.mvpPlayerName ||
+                  m.homeLineup ||
+                  m.awayLineup) && (
                   <div className="px-6 py-3.5 bg-slate-50/70 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
                     {m.events.length > 0 && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -599,7 +632,13 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
                       </div>
                     )}
 
-                    {(m.notes || m.stadium || m.referee) && (
+                    {(m.notes ||
+                      m.stadium ||
+                      m.attendance ||
+                      m.referee ||
+                      m.mvpPlayerName ||
+                      m.homeLineup ||
+                      m.awayLineup) && (
                       <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                         <div className="flex flex-wrap items-center gap-3">
                           {m.stadium && (
@@ -608,18 +647,72 @@ export const MatchHistoryView: React.FC<MatchHistoryViewProps> = ({
                               {m.stadium}
                             </span>
                           )}
+                          {m.attendance && m.attendance > 0 && (
+                            <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300 tabular-nums">
+                              <Users className="w-3.5 h-3.5 text-sky-500" />
+                              {m.attendance.toLocaleString('it-IT')} spettatori
+                            </span>
+                          )}
                           {m.referee && (
                             <span className="inline-flex items-center gap-1">
                               <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
                               Arbitro: {m.referee}
                             </span>
                           )}
+                          {m.mvpPlayerName && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 font-extrabold text-[11px]">
+                              ★ MVP: {m.mvpPlayerName}
+                            </span>
+                          )}
                         </div>
-                        {m.notes && (
-                          <p className="italic text-slate-600 dark:text-slate-300 font-medium">
-                            “{m.notes}”
-                          </p>
-                        )}
+
+                        <div className="flex items-center gap-3">
+                          {m.notes && (
+                            <p className="italic text-slate-600 dark:text-slate-300 font-medium">
+                              “{m.notes}”
+                            </p>
+                          )}
+
+                          {(m.homeLineup || m.awayLineup) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedLineupMatchId((prev) =>
+                                  prev === m.id ? null : m.id
+                                )
+                              }
+                              className="px-3 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-extrabold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Users className="w-3.5 h-3.5" />
+                              {expandedLineupMatchId === m.id
+                                ? 'Nascondi Formazioni'
+                                : '⚽ Vedi Formazioni (Campo / Elenco)'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {expandedLineupMatchId === m.id && (
+                      <div className="pt-3">
+                        <MatchLineupPitchView
+                          homeTeam={homeTeam}
+                          awayTeam={awayTeam}
+                          homeTeamName={m.homeTeamName}
+                          awayTeamName={m.awayTeamName}
+                          homeLineup={normalizeLineup(m.homeLineup)}
+                          awayLineup={normalizeLineup(m.awayLineup)}
+                          events={m.events}
+                          mvpPlayerName={m.mvpPlayerName}
+                          stadium={m.stadium}
+                          attendance={m.attendance}
+                          referee={m.referee}
+                          date={m.date}
+                          time={m.time}
+                          notes={m.notes}
+                          allMatches={matches}
+                          readOnly={true}
+                        />
                       </div>
                     )}
                   </div>

@@ -50,7 +50,7 @@ import { CompetitionWizardModal } from './components/CompetitionWizardModal';
 import { UpdateAndChangelogModal, UpdateModalInfo } from './components/UpdateAndChangelogModal';
 
 type ActiveTab = 'schedule' | 'entry' | 'history' | 'stats' | 'teams';
-const CURRENT_APP_VERSION = '1.3.0';
+const CURRENT_APP_VERSION = '1.4.0';
 
 export const App: React.FC = () => {
   const [db, setDb] = useState<DatabaseSchema>(DEFAULT_DATABASE);
@@ -315,6 +315,45 @@ export const App: React.FC = () => {
         nextTeams = nextTeams.map((t) =>
           t.id === match.homeTeamId ? { ...t, stadium: trimmedStadium } : t
         );
+      }
+
+      // Automatically remember players, jersey numbers, roles, coach, and formation on Home and Away Teams!
+      const enrichTeamWithLineup = (team: Team, lu: Match['homeLineup']): Team => {
+        if (!lu) return team;
+        const rosterMap = new Map<string, NonNullable<Team['roster']>[number]>();
+        for (const p of team.roster || []) {
+          if (p.name.trim()) rosterMap.set(p.name.trim().toLowerCase(), p);
+        }
+        for (const slot of [...(lu.starters || []), ...(lu.bench || [])]) {
+          const cleanName = slot.playerName.trim();
+          if (!cleanName) continue;
+          const key = cleanName.toLowerCase();
+          const prevP = rosterMap.get(key);
+          rosterMap.set(key, {
+            id: prevP?.id || `sp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: cleanName,
+            jerseyNumber: slot.jerseyNumber || prevP?.jerseyNumber,
+            role: slot.role || prevP?.role || 'CEN',
+          });
+        }
+        return {
+          ...team,
+          defaultFormation: lu.formation || team.defaultFormation,
+          coachName: lu.coachName?.trim() || team.coachName,
+          roster: Array.from(rosterMap.values()),
+        };
+      };
+
+      if (match.homeLineup || match.awayLineup) {
+        nextTeams = nextTeams.map((t) => {
+          if (t.id === match.homeTeamId && match.homeLineup) {
+            return enrichTeamWithLineup(t, match.homeLineup);
+          }
+          if (t.id === match.awayTeamId && match.awayLineup) {
+            return enrichTeamWithLineup(t, match.awayLineup);
+          }
+          return t;
+        });
       }
 
       const exists = prev.matches.some((m) => m.id === match.id);
@@ -1046,6 +1085,7 @@ export const App: React.FC = () => {
             teams={db.teams}
             competitions={db.competitions}
             onSaveCompetition={handleSaveCompetition}
+            onSaveTeam={handleSaveTeam}
           />
         )}
 

@@ -9,6 +9,7 @@ import {
   Scale,
   Search,
   Shield,
+  Star,
   Swords,
   Trash2,
   Trophy,
@@ -115,6 +116,7 @@ interface StatsAndLeaderboardViewProps {
   teams: Team[];
   competitions: Competition[];
   onSaveCompetition?: (comp: Competition) => void;
+  onSaveTeam?: (team: Team) => void;
 }
 
 interface PlayerAggregatedStat {
@@ -164,6 +166,7 @@ export const StatsAndLeaderboardView: React.FC<StatsAndLeaderboardViewProps> = (
   teams,
   competitions,
   onSaveCompetition,
+  onSaveTeam,
 }) => {
   const [subTab, setSubTab] = useState<'scorers' | 'standings' | 'h2h'>('scorers');
   const [filterCompId, setFilterCompId] = useState(competitions[0]?.id || 'ALL');
@@ -985,10 +988,37 @@ export const StatsAndLeaderboardView: React.FC<StatsAndLeaderboardViewProps> = (
                           </button>
                         </td>
 
-                        {/* Team Name (Clickable for Team Profile) + Colored Zone Pill */}
+                        {/* Team Name (Clickable for Team Profile) + Favorite Star + Colored Zone Pill */}
                         <td className="py-2.5 px-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-2">
+                              {team && onSaveTeam && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onSaveTeam({
+                                      ...team,
+                                      isFavorite: !team.isFavorite,
+                                    })
+                                  }
+                                  title={
+                                    team.isFavorite
+                                      ? 'Squadra Preferita (clicca per rimuovere)'
+                                      : 'Segna come Squadra Preferita'
+                                  }
+                                  className={`transition cursor-pointer ${
+                                    team.isFavorite
+                                      ? 'text-amber-400 scale-110'
+                                      : 'text-slate-300 dark:text-slate-700 opacity-0 group-hover:opacity-100 hover:text-amber-400'
+                                  }`}
+                                >
+                                  <Star
+                                    className={`w-3.5 h-3.5 ${
+                                      team.isFavorite ? 'fill-current' : ''
+                                    }`}
+                                  />
+                                </button>
+                              )}
                               <TeamCrest team={team} name={row.teamName} size="sm" />
                               <button
                                 type="button"

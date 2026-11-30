@@ -15,6 +15,7 @@ import {
   Trash2,
   Trophy,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import {
   Competition,
@@ -22,11 +23,17 @@ import {
   Match,
   MatchEvent,
   Team,
+  TeamMatchLineup,
   TeamSide,
 } from '../types';
 import { getTeamHomeStadium, getTeamsForCompetition } from '../data/seedData';
 import { CompetitionBadge, TeamCrest } from './TeamCrest';
 import { OnlineLogoModal } from './OnlineLogoModal';
+import {
+  createEmptyLineup,
+  MatchLineupPitchView,
+  normalizeLineup,
+} from './MatchLineupPitchView';
 
 interface MatchEntryViewProps {
   competitions: Competition[];
@@ -124,7 +131,17 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
   const [autoSyncScore, setAutoSyncScore] = useState(autoSyncScoreDefault);
 
   const [events, setEvents] = useState<MatchEvent[]>([]);
+  const [homeLineup, setHomeLineup] = useState<TeamMatchLineup>(() =>
+    createEmptyLineup('4-3-3')
+  );
+  const [awayLineup, setAwayLineup] = useState<TeamMatchLineup>(() =>
+    createEmptyLineup('4-3-3')
+  );
+  const [mvpPlayerName, setMvpPlayerName] = useState<string | undefined>(
+    undefined
+  );
   const [stadium, setStadium] = useState('');
+  const [attendanceInput, setAttendanceInput] = useState<string>('');
   const [referee, setReferee] = useState('');
   const [notes, setNotes] = useState('');
   const [rating, setRating] = useState<number>(0);
@@ -162,9 +179,31 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
           : ''
       );
       setEvents(editingMatch.events.map((e) => ({ ...e })));
+      const hTeam = teams.find((t) => t.id === editingMatch.homeTeamId);
+      const aTeam = teams.find((t) => t.id === editingMatch.awayTeamId);
+      setHomeLineup(
+        normalizeLineup(
+          editingMatch.homeLineup,
+          hTeam?.defaultFormation || '4-3-3',
+          hTeam?.coachName || ''
+        )
+      );
+      setAwayLineup(
+        normalizeLineup(
+          editingMatch.awayLineup,
+          aTeam?.defaultFormation || '4-3-3',
+          aTeam?.coachName || ''
+        )
+      );
+      setMvpPlayerName(editingMatch.mvpPlayerName);
       setStadium(
         editingMatch.stadium ||
           getTeamHomeStadium(editingMatch.homeTeamId, teams, matches)
+      );
+      setAttendanceInput(
+        editingMatch.attendance && editingMatch.attendance > 0
+          ? String(editingMatch.attendance)
+          : ''
       );
       setReferee(editingMatch.referee || '');
       setNotes(editingMatch.notes || '');
@@ -174,6 +213,10 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
     } else {
       setHomeTeamId('');
       setAwayTeamId('');
+      setHomeLineup(createEmptyLineup('4-3-3'));
+      setAwayLineup(createEmptyLineup('4-3-3'));
+      setMvpPlayerName(undefined);
+      setAttendanceInput('');
     }
   }, [editingMatch]);
 
@@ -182,9 +225,15 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
     [competitions, competitionId]
   );
 
-  // Strictly filter teams enrolled in the selected competition
+  // Strictly filter teams enrolled in the selected competition, putting Favorite Teams (⭐) first!
   const competitionTeams = useMemo(() => {
-    return getTeamsForCompetition(competitionId, competitions, teams);
+    const list = getTeamsForCompetition(competitionId, competitions, teams);
+    return [...list].sort((a, b) => {
+      if (Boolean(a.isFavorite) !== Boolean(b.isFavorite)) {
+        return a.isFavorite ? -1 : 1;
+      }
+      return a.name.localeCompare(b.name, 'it');
+    });
   }, [competitionId, competitions, teams]);
 
   // Dynamic matchday options based on the competition's team count
@@ -285,12 +334,12 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
   };
 
   // Start minute at 0 (empty input!) so typing any minute like 23' or 89' never requires deleting a pre-filled '1'!
-  const handleAddEvent = (side: TeamSide, type: EventType) => {
+  const handleAddEvent = (side: TeamSide, type: EventType, prefilledPlayerName = '') => {
     const newEv: MatchEvent = {
       id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       side,
       type,
-      playerName: '',
+      playerName: prefilledPlayerName,
       minute: 0,
       assistPlayerName: '',
       note: '',
@@ -325,6 +374,13 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
     setHomeTeamId(newHomeId);
     const autoStadium = getTeamHomeStadium(newHomeId, teams, matches);
     setStadium(autoStadium);
+    const hTeam = teams.find((t) => t.id === newHomeId);
+    if (hTeam) {
+      setHomeLineup((prev) => ({
+        ...prev,
+        coachName: prev.coachName || hTeam.coachName || '',
+      }));
+    }
   };
 
   const handleSwapTeams = () => {
@@ -344,6 +400,11 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
     setHomeHalfTimeScore(prevAHT);
     setAwayHalfTimeScore(prevHHT);
 
+    const prevHLineup = homeLineup;
+    const prevALineup = awayLineup;
+    setHomeLineup(prevALineup);
+    setAwayLineup(prevHLineup);
+
     setEvents((prev) =>
       prev.map((ev) => ({
         ...ev,
@@ -360,8 +421,12 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
     setAwayScore(0);
     setHomeHalfTimeScore('');
     setAwayHalfTimeScore('');
+    setHomeLineup(createEmptyLineup('4-3-3'));
+    setAwayLineup(createEmptyLineup('4-3-3'));
+    setMvpPlayerName(undefined);
     setNotes('');
     setStadium('');
+    setAttendanceInput('');
     setReferee('');
     setRating(0);
     setValidationError(null);
@@ -447,6 +512,20 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
       ? parseInt(parsedDayMatch[1], 10)
       : editingMatch?.matchdayNumber;
 
+    const cleanAttendanceDigits = attendanceInput.replace(/\D/g, '');
+    const parsedAttendance = cleanAttendanceDigits
+      ? parseInt(cleanAttendanceDigits, 10)
+      : undefined;
+
+    const hasHomeLineupData =
+      homeLineup.starters.some((s) => s.playerName.trim()) ||
+      homeLineup.bench.length > 0 ||
+      Boolean(homeLineup.coachName?.trim());
+    const hasAwayLineupData =
+      awayLineup.starters.some((s) => s.playerName.trim()) ||
+      awayLineup.bench.length > 0 ||
+      Boolean(awayLineup.coachName?.trim());
+
     const nowIso = new Date().toISOString();
     const matchToSave: Match = {
       id: editingMatch ? editingMatch.id : `match-${Date.now()}`,
@@ -459,6 +538,8 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
       matchdayNumber,
       slotIndex: editingMatch?.slotIndex,
       pairedMatchId: editingMatch?.pairedMatchId,
+      knockoutTieId: editingMatch?.knockoutTieId,
+      knockoutLeg: editingMatch?.knockoutLeg,
       status: 'PLAYED',
       homeTeamId: finalHomeId,
       homeTeamName: finalHomeName,
@@ -475,7 +556,12 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
           ? Math.max(0, Number(awayHalfTimeScore))
           : undefined,
       events: cleanedEvents,
+      homeLineup: hasHomeLineupData ? homeLineup : editingMatch?.homeLineup,
+      awayLineup: hasAwayLineupData ? awayLineup : editingMatch?.awayLineup,
+      mvpPlayerName: mvpPlayerName?.trim() || undefined,
       stadium: stadium.trim() || undefined,
+      attendance:
+        parsedAttendance && parsedAttendance > 0 ? parsedAttendance : undefined,
       referee: referee.trim() || undefined,
       notes: notes.trim() || undefined,
       rating: rating > 0 ? rating : undefined,
@@ -501,8 +587,12 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
       setAwayScore(0);
       setHomeHalfTimeScore('');
       setAwayHalfTimeScore('');
+      setHomeLineup(createEmptyLineup('4-3-3'));
+      setAwayLineup(createEmptyLineup('4-3-3'));
+      setMvpPlayerName(undefined);
       setEvents([]);
       setStadium('');
+      setAttendanceInput('');
       setReferee('');
       setNotes('');
       setRating(0);
@@ -793,6 +883,7 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
                         .filter((t) => t.id !== awayTeamId)
                         .map((t) => (
                           <option key={t.id} value={t.id}>
+                            {t.isFavorite ? '⭐ ' : ''}
                             {t.name} ({t.shortCode})
                           </option>
                         ))}
@@ -1022,7 +1113,17 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
                   ) : (
                     <select
                       value={awayTeamId}
-                      onChange={(e) => setAwayTeamId(e.target.value)}
+                      onChange={(e) => {
+                        const nextAwayId = e.target.value;
+                        setAwayTeamId(nextAwayId);
+                        const aTeam = teams.find((t) => t.id === nextAwayId);
+                        if (aTeam) {
+                          setAwayLineup((prev) => ({
+                            ...prev,
+                            coachName: prev.coachName || aTeam.coachName || '',
+                          }));
+                        }
+                      }}
                       className="w-full px-4 py-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-600 text-white text-lg font-extrabold focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                     >
                       <option value="">-- Seleziona Squadra Ospite --</option>
@@ -1030,6 +1131,7 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
                         .filter((t) => t.id !== homeTeamId)
                         .map((t) => (
                           <option key={t.id} value={t.id}>
+                            {t.isFavorite ? '⭐ ' : ''}
                             {t.name} ({t.shortCode})
                           </option>
                         ))}
@@ -1230,14 +1332,51 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
           </div>
         </div>
 
-        {/* 4. DETTAGLI PARTITA, NOTE & SALVATAGGIO */}
+        {/* 3.5. TACTICAL PITCH & LINEUPS (CARTE GIOCATORI DRAG & DROP + VISUALE ELENCO VERTICALE) */}
+        <MatchLineupPitchView
+          homeTeam={selectedHomeTeam}
+          awayTeam={selectedAwayTeam}
+          homeTeamName={
+            isCreatingHomeTeam
+              ? newHomeTeamName.trim() || 'Squadra Casa'
+              : selectedHomeTeam?.name || 'Squadra Casa'
+          }
+          awayTeamName={
+            isCreatingAwayTeam
+              ? newAwayTeamName.trim() || 'Squadra Ospite'
+              : selectedAwayTeam?.name || 'Squadra Ospite'
+          }
+          homeLineup={homeLineup}
+          awayLineup={awayLineup}
+          events={events}
+          mvpPlayerName={mvpPlayerName}
+          stadium={stadium}
+          attendance={
+            attendanceInput.replace(/\D/g, '')
+              ? parseInt(attendanceInput.replace(/\D/g, ''), 10)
+              : undefined
+          }
+          referee={referee}
+          date={date}
+          time={time}
+          notes={notes}
+          allMatches={matches}
+          onChangeHomeLineup={setHomeLineup}
+          onChangeAwayLineup={setAwayLineup}
+          onChangeMvp={setMvpPlayerName}
+          onQuickAddEvent={(side, playerName, type) =>
+            handleAddEvent(side, type, playerName)
+          }
+        />
+
+        {/* 4. DETTAGLI PARTITA (STADIO, SPETTATORI, ARBITRO), NOTE & SALVATAGGIO */}
         <div className="bg-white dark:bg-studio-card border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center justify-between gap-1">
                 <span className="flex items-center gap-1">
                   <MapPin className="w-3.5 h-3.5 text-emerald-600" />
-                  Stadio / Città (Auto-compilato)
+                  Stadio / Città
                 </span>
                 {selectedHomeTeam && stadium && (
                   <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -1249,12 +1388,37 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
                 type="text"
                 value={stadium}
                 onChange={(e) => setStadium(e.target.value)}
-                placeholder="Es. San Siro, Milano (si ricorderà per le prossime partite in casa)"
+                placeholder="Es. San Siro, Milano"
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
 
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1">
+                <Users className="w-3.5 h-3.5 text-sky-500" />
+                Spettatori Presenti (Opz.)
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={
+                  attendanceInput.replace(/\D/g, '')
+                    ? parseInt(
+                        attendanceInput.replace(/\D/g, ''),
+                        10
+                      ).toLocaleString('it-IT')
+                    : ''
+                }
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '');
+                  setAttendanceInput(digits);
+                }}
+                placeholder="Es. 72.450"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div className="md:col-span-3">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1">
                 <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
                 Arbitro (Opzionale)
@@ -1268,7 +1432,7 @@ export const MatchEntryView: React.FC<MatchEntryViewProps> = ({
               />
             </div>
 
-            <div className="md:col-span-4">
+            <div className="md:col-span-3">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
                 Valutazione Spettacolo Partita (1-5 Stelle)
               </label>

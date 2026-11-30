@@ -11,6 +11,7 @@ import {
   Plus,
   Shield,
   Sparkles,
+  Star,
   Trash2,
   Trophy,
   Type,
@@ -85,10 +86,18 @@ export const TeamsAndCompetitionsView: React.FC<TeamsAndCompetitionsViewProps> =
   const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const displayedTeams = useMemo(() => {
-    if (filterCompId === 'ALL') {
-      return [...teams].sort((a, b) => a.name.localeCompare(b.name));
-    }
-    return getTeamsForCompetition(filterCompId, competitions, teams);
+    const base =
+      filterCompId === 'ALL'
+        ? [...teams]
+        : filterCompId === 'FAVORITES'
+        ? teams.filter((t) => Boolean(t.isFavorite))
+        : getTeamsForCompetition(filterCompId, competitions, teams);
+    return [...base].sort((a, b) => {
+      if (Boolean(a.isFavorite) !== Boolean(b.isFavorite)) {
+        return a.isFavorite ? -1 : 1;
+      }
+      return a.name.localeCompare(b.name, 'it');
+    });
   }, [filterCompId, competitions, teams]);
 
   const handleAddTeam = (e: React.FormEvent) => {
@@ -318,6 +327,7 @@ export const TeamsAndCompetitionsView: React.FC<TeamsAndCompetitionsViewProps> =
                   🏆 Squadre di: {c.name}
                 </option>
               ))}
+              <option value="FAVORITES">⭐ Solo Squadre Preferite</option>
               <option value="ALL">📋 Tutte le Squadre in Archivio</option>
             </select>
           </div>
@@ -521,6 +531,28 @@ export const TeamsAndCompetitionsView: React.FC<TeamsAndCompetitionsViewProps> =
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSaveTeam({ ...t, isFavorite: !t.isFavorite })
+                        }
+                        title={
+                          t.isFavorite
+                            ? 'Squadra Preferita (clicca per rimuovere dalle preferite)'
+                            : 'Aggiungi alle Squadre Preferite'
+                        }
+                        className={`p-1.5 rounded-lg transition cursor-pointer ${
+                          t.isFavorite
+                            ? 'text-amber-400 bg-amber-500/10 hover:bg-amber-500/20'
+                            : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'
+                        }`}
+                      >
+                        <Star
+                          className={`w-4 h-4 ${
+                            t.isFavorite ? 'fill-current' : ''
+                          }`}
+                        />
+                      </button>
                       <input
                         type="color"
                         value={t.primaryColor}
