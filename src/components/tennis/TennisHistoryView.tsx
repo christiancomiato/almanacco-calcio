@@ -226,6 +226,11 @@ export const TennisHistoryView: React.FC<TennisHistoryViewProps> = ({
                     <span className="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-700 text-[11px] font-bold">
                       {m.round}
                     </span>
+                    {m.discipline === 'doubles' && (
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-black">
+                        👥 DOPPIO
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1 text-slate-500 font-medium capitalize">
                       <Calendar className="w-3.5 h-3.5" />
                       {formatItalianDate(m.date)}
@@ -298,6 +303,7 @@ export const TennisHistoryView: React.FC<TennisHistoryViewProps> = ({
                           }`}
                         >
                           {m.player1Name}
+                          {m.player1PartnerName ? ` / ${m.player1PartnerName}` : ''}
                         </span>
                         {isP1Win && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">
@@ -349,6 +355,7 @@ export const TennisHistoryView: React.FC<TennisHistoryViewProps> = ({
                           }`}
                         >
                           {m.player2Name}
+                          {m.player2PartnerName ? ` / ${m.player2PartnerName}` : ''}
                         </span>
                         {isP2Win && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">

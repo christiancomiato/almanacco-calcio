@@ -51,9 +51,21 @@ const ALL_KNOCKOUT_ROUNDS: {
   defaultLegs: 'single' | 'two_legs';
 }[] = [
   {
+    key: 'ROUND_OF_64',
+    label: 'Trentaduesimi di Finale (32esimi)',
+    shortDesc: '32 sfide (64 squadre)',
+    defaultLegs: 'single',
+  },
+  {
+    key: 'ROUND_OF_32',
+    label: 'Sedicesimi di Finale (16esimi)',
+    shortDesc: '16 sfide (32 squadre)',
+    defaultLegs: 'single',
+  },
+  {
     key: 'PLAYOFF',
     label: 'Spareggi / Playoff',
-    shortDesc: 'Turno preliminare / 16esimi',
+    shortDesc: '8 sfide spareggio (es. Champions)',
     defaultLegs: 'two_legs',
   },
   {
@@ -332,12 +344,16 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
       setCustomMatchdaysInput('5');
       setHasKnockoutPhase(true);
       setKnockoutRounds([
+        'ROUND_OF_64',
+        'ROUND_OF_32',
         'ROUND_OF_16',
         'QUARTER_FINALS',
         'SEMI_FINALS',
         'FINAL',
       ]);
       setKnockoutLegConfig({
+        ROUND_OF_64: 'single',
+        ROUND_OF_32: 'single',
         ROUND_OF_16: 'single',
         QUARTER_FINALS: 'single',
         SEMI_FINALS: 'two_legs',
@@ -354,6 +370,8 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
         : [...prev, roundKey];
       // Preserve canonical order
       const order: KnockoutRoundType[] = [
+        'ROUND_OF_64',
+        'ROUND_OF_32',
         'PLAYOFF',
         'ROUND_OF_16',
         'QUARTER_FINALS',

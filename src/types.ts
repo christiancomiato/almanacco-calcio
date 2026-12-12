@@ -19,6 +19,8 @@ export type CompetitionFormatMode =
   | 'pure_knockout';
 
 export type KnockoutRoundType =
+  | 'ROUND_OF_64'
+  | 'ROUND_OF_32'
   | 'PLAYOFF'
   | 'ROUND_OF_16'
   | 'QUARTER_FINALS'
@@ -210,11 +212,14 @@ export type TennisTournamentCategory =
   | 'other';
 
 export type TennisRoundType =
+  | 'R64'
   | 'R32'
   | 'R16'
   | 'QF'
   | 'SF'
   | 'F';
+
+export type TennisDiscipline = 'singles' | 'doubles';
 
 export interface TennisPlayer {
   id: string;
@@ -224,9 +229,30 @@ export interface TennisPlayer {
   tour?: 'ATP' | 'WTA';
   hand?: 'right' | 'left';
   backhand?: 'one' | 'two';
+  ranking?: number; // Posizione ufficiale ATP/WTA
   rankingPoints?: number;
+  headshotUrl?: string;
   isFavorite?: boolean;
   notes?: string;
+}
+
+export interface TennisLiveRankingEntry {
+  rank: number;
+  previousRank: number;
+  points: number;
+  name: string;
+  countryCode: string;
+  countryName: string;
+  countryFlag: string;
+  age?: number;
+  headshotUrl?: string;
+  tour: 'ATP' | 'WTA';
+}
+
+export interface TennisLiveRankingsCache {
+  atp: TennisLiveRankingEntry[];
+  wta: TennisLiveRankingEntry[];
+  updatedAt?: string;
 }
 
 export interface TennisSetScore {
@@ -263,13 +289,16 @@ export interface TennisMatch {
   tournamentId: string;
   tournamentName: string;
   surface: TennisSurface;
-  round: string; // es. "Finale", "Semifinale", "Quarti", "Ottavi", "16esimi", "Girone"
+  round: string; // es. "Finale", "Semifinale", "Quarti", "Ottavi", "16esimi", "Girone A"
+  discipline?: TennisDiscipline; // 'singles' | 'doubles'
   bestOf: 3 | 5;
   player1Id: string;
   player1Name: string;
+  player1PartnerName?: string; // Per il Doppio (es. Andrea Vavassori)
   player1Seed?: number;
   player2Id: string;
   player2Name: string;
+  player2PartnerName?: string; // Per il Doppio
   player2Seed?: number;
   sets: TennisSetScore[];
   winnerId?: string;
@@ -305,6 +334,13 @@ export interface TennisHallOfFameEntry {
   finalScoreText?: string;
 }
 
+export interface TennisGroupStage {
+  groupAName: string;
+  groupAPlayerIds: string[]; // 4 giocatori
+  groupBName: string;
+  groupBPlayerIds: string[]; // 4 giocatori
+}
+
 export interface TennisTournament {
   id: string;
   name: string;
@@ -312,9 +348,12 @@ export interface TennisTournament {
   location: string;
   surface: TennisSurface;
   category: TennisTournamentCategory;
+  discipline?: TennisDiscipline;
   bestOf: 3 | 5;
   season: string;
-  drawRounds: TennisRoundType[]; // es. ['R16', 'QF', 'SF', 'F'] o ['R32', 'R16', 'QF', 'SF', 'F']
+  hasGroupStage?: boolean; // True per ATP/WTA Finals (2 Gironi da 4 + Semifinali + Finale)
+  groupStages?: Record<string, TennisGroupStage>; // key: season -> groups A & B
+  drawRounds: TennisRoundType[]; // es. ['R64', 'R32', 'R16', 'QF', 'SF', 'F']
   brackets?: Record<string, TennisDrawTie[]>; // key: season -> ties
   hallOfFame?: Record<string, TennisHallOfFameEntry>;
 }
@@ -323,6 +362,7 @@ export interface TennisDatabaseSchema {
   tournaments: TennisTournament[];
   players: TennisPlayer[];
   matches: TennisMatch[];
+  liveRankings?: TennisLiveRankingsCache;
 }
 
 export interface AppSettings {

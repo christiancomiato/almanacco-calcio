@@ -28,6 +28,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_HISTORY: ChangelogRelease[] = [
   {
+    version: '2.1.0',
+    date: 'Dicembre 2026',
+    title: 'Classifiche ATP & WTA Live (Top 150), Trentaduesimi/Sedicesimi Calcio, Gironi Finals, Doppio & Nuovo Tennista nel Tabellone',
+    highlights: [
+      '🌍 Classifiche Ufficiali ATP & WTA Aggiornate Online (Top 100 / Top 150): nuova scheda nella sezione Tennis con posizione, variazione settimanale (▲/▼), punti ufficiali, foto/bandiera, filtro "🇮🇹 Solo Italiani", salvataggio offline automatico e tasto "📥 Importa Top 100 in Anagrafica" con 1 clic!',
+      '⚽ Calcio — Trentaduesimi (32esimi) e Sedicesimi (16esimi) di Finale: ora nei tabelloni a eliminazione diretta (perfetti per Coppa Italia di Serie C, Coppa Italia e grandi coppe) puoi attivare fino a 32 sfide per i Trentaduesimi e 16 per i Sedicesimi con avanzamento automatico fino alla Finale.',
+      '🎾 Nuovo Tennista direttamente nel Tabellone & Trentaduesimi Tennis: pulsante "+ Nuovo Tennista" in alto nel tabellone e opzione "➕ Aggiungi nuovo tennista..." dentro ogni menu a tendina per inserire subito nuovi giocatori senza cambiare pagina.',
+      '📊 Fase a Gironi ATP/WTA Finals & 👥 Supporto Doppio: gestisci i 2 gironi da 4 giocatori delle Finals con classifica automatica (Vittorie, Set, Game) e popolamento Semifinali in 1 clic, più il selettore "👤 Singolare | 👥 Doppio" nelle partite e nei tornei!',
+    ],
+  },
+  {
     version: '2.0.0',
     date: 'Dicembre 2026',
     title: 'Almanacco Multi-Sport: Arriva il 🎾 TENNIS Completo + Fix Selezione Libera Numero Squadre!',

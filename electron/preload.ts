@@ -25,4 +25,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
     assetName: string;
     latestVersion?: string;
   }) => ipcRenderer.invoke('updater:downloadAndInstall', options),
+  fetchLiveTennisRankings: () => ipcRenderer.invoke('tennis:fetchLiveRankings'),
 });

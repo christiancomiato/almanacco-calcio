@@ -41,6 +41,18 @@ export const ROUND_METADATA: Record<
     defaultTwoLegged: boolean;
   }
 > = {
+  ROUND_OF_64: {
+    label: 'Trentaduesimi di Finale',
+    shortLabel: '32esimi',
+    defaultTiesCount: 32,
+    defaultTwoLegged: false,
+  },
+  ROUND_OF_32: {
+    label: 'Sedicesimi di Finale',
+    shortLabel: '16esimi',
+    defaultTiesCount: 16,
+    defaultTwoLegged: false,
+  },
   PLAYOFF: {
     label: 'Spareggi Playoff',
     shortLabel: 'Playoff',
@@ -74,6 +86,8 @@ export const ROUND_METADATA: Record<
 };
 
 const CANONICAL_ROUND_ORDER: KnockoutRoundType[] = [
+  'ROUND_OF_64',
+  'ROUND_OF_32',
   'PLAYOFF',
   'ROUND_OF_16',
   'QUARTER_FINALS',

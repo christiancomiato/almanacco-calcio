@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  TennisDiscipline,
   TennisMatch,
   TennisMatchOutcome,
   TennisMatchStats,
@@ -46,8 +47,11 @@ const TENNIS_ROUNDS_LIST = [
   'Quarti di Finale',
   'Ottavi di Finale',
   'Sedicesimi di Finale',
+  'Trentaduesimi di Finale',
   '2° Turno',
   '1° Turno',
+  'Fase a Gironi (Girone A)',
+  'Fase a Gironi (Girone B)',
   'Fase a Gironi',
   'Qualificazioni',
   'Esibizione',
@@ -71,10 +75,13 @@ export const TennisMatchEntryView: React.FC<TennisMatchEntryViewProps> = ({
   const [round, setRound] = useState('Finale');
   const [date, setDate] = useState(todayIso);
   const [bestOf, setBestOf] = useState<3 | 5>(3);
+  const [discipline, setDiscipline] = useState<TennisDiscipline>('singles');
 
   const [player1Id, setPlayer1Id] = useState('');
+  const [player1PartnerName, setPlayer1PartnerName] = useState('');
   const [player1Seed, setPlayer1Seed] = useState('');
   const [player2Id, setPlayer2Id] = useState('');
+  const [player2PartnerName, setPlayer2PartnerName] = useState('');
   const [player2Seed, setPlayer2Seed] = useState('');
 
   // Quick inline new player creation
@@ -150,11 +157,14 @@ export const TennisMatchEntryView: React.FC<TennisMatchEntryViewProps> = ({
       setRound(editingMatch.round || 'Finale');
       setDate(editingMatch.date || todayIso);
       setBestOf(editingMatch.bestOf || 3);
+      setDiscipline(editingMatch.discipline || 'singles');
       setPlayer1Id(editingMatch.player1Id);
+      setPlayer1PartnerName(editingMatch.player1PartnerName || '');
       setPlayer1Seed(
         editingMatch.player1Seed ? String(editingMatch.player1Seed) : ''
       );
       setPlayer2Id(editingMatch.player2Id);
+      setPlayer2PartnerName(editingMatch.player2PartnerName || '');
       setPlayer2Seed(
         editingMatch.player2Seed ? String(editingMatch.player2Seed) : ''
       );
@@ -351,12 +361,21 @@ export const TennisMatchEntryView: React.FC<TennisMatchEntryViewProps> = ({
       tournamentName: selectedTournament?.name || 'Torneo Tennis',
       surface,
       round,
+      discipline,
       bestOf,
       player1Id: finalP1Id,
       player1Name: finalP1Name,
+      player1PartnerName:
+        discipline === 'doubles' && player1PartnerName.trim()
+          ? player1PartnerName.trim()
+          : undefined,
       player1Seed: parseOptInt(player1Seed),
       player2Id: finalP2Id,
       player2Name: finalP2Name,
+      player2PartnerName:
+        discipline === 'doubles' && player2PartnerName.trim()
+          ? player2PartnerName.trim()
+          : undefined,
       player2Seed: parseOptInt(player2Seed),
       sets: activeSets,
       winnerId,
@@ -545,25 +564,52 @@ export const TennisMatchEntryView: React.FC<TennisMatchEntryViewProps> = ({
               <span className="text-amber-300">{round}</span>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-black/25 p-1 rounded-xl text-[11px] font-extrabold">
-              {(['NORMAL', 'RET', 'WO'] as TennisMatchOutcome[]).map((oc) => (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl p-0.5 bg-black/25 border border-white/15 text-[11px] font-extrabold">
                 <button
-                  key={oc}
                   type="button"
-                  onClick={() => setOutcome(oc)}
-                  className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
-                    outcome === oc
+                  onClick={() => setDiscipline('singles')}
+                  className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                    discipline === 'singles'
                       ? 'bg-white text-slate-900'
-                      : 'text-white/75 hover:text-white'
+                      : 'text-white/75'
                   }`}
                 >
-                  {oc === 'NORMAL'
-                    ? '✅ Regolare'
-                    : oc === 'RET'
-                    ? '🩹 Ritiro (RET)'
-                    : '🏳️ Walkover (W/O)'}
+                  👤 Singolare
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setDiscipline('doubles')}
+                  className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                    discipline === 'doubles'
+                      ? 'bg-white text-slate-900'
+                      : 'text-white/75'
+                  }`}
+                >
+                  👥 Doppio
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 bg-black/25 p-1 rounded-xl text-[11px] font-extrabold">
+                {(['NORMAL', 'RET', 'WO'] as TennisMatchOutcome[]).map((oc) => (
+                  <button
+                    key={oc}
+                    type="button"
+                    onClick={() => setOutcome(oc)}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                      outcome === oc
+                        ? 'bg-white text-slate-900'
+                        : 'text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {oc === 'NORMAL'
+                      ? '✅ Regolare'
+                      : oc === 'RET'
+                      ? '🩹 Ritiro (RET)'
+                      : '🏳️ Walkover (W/O)'}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -640,6 +686,16 @@ export const TennisMatchEntryView: React.FC<TennisMatchEntryViewProps> = ({
                       ))}
                   </select>
                 </div>
+              )}
+
+              {discipline === 'doubles' && (
+                <input
+                  type="text"
+                  value={player1PartnerName}
+                  onChange={(e) => setPlayer1PartnerName(e.target.value)}
+                  placeholder="Compagno di Doppio 1 (es. Andrea Vavassori)..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/25 text-white placeholder:text-white/55 text-xs font-bold"
+                />
               )}
             </div>
 
@@ -753,6 +809,16 @@ export const TennisMatchEntryView: React.FC<TennisMatchEntryViewProps> = ({
                       ))}
                   </select>
                 </div>
+              )}
+
+              {discipline === 'doubles' && (
+                <input
+                  type="text"
+                  value={player2PartnerName}
+                  onChange={(e) => setPlayer2PartnerName(e.target.value)}
+                  placeholder="Compagno di Doppio 2 (es. Sara Errani)..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-black/25 border border-white/25 text-white placeholder:text-white/55 text-xs font-bold"
+                />
               )}
             </div>
           </div>

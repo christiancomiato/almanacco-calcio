@@ -674,6 +674,52 @@ function registerIpcHandlers() {
       }
     }
   );
+
+  // Live Official ATP & WTA Rankings Top 150 Fetcher (ESPN Public JSON API)
+  ipcMain.handle('tennis:fetchLiveRankings', async () => {
+    const parseTour = async (tour: 'atp' | 'wta') => {
+      const url = `https://site.api.espn.com/apis/site/v2/sports/tennis/${tour}/rankings`;
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'AlmanaccoSportivoDesktop/2.1' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} per classifica ${tour.toUpperCase()}`);
+      }
+      const json: any = await res.json();
+      const rawRanks = json?.rankings?.[0]?.ranks;
+      if (!Array.isArray(rawRanks)) return [];
+      return rawRanks.slice(0, 150).map((r: any) => ({
+        rank: Number(r.current) || 0,
+        previousRank: Number(r.previous) || Number(r.current) || 0,
+        points: Math.round(Number(r.points) || 0),
+        name: String(r.athlete?.displayName || '').trim(),
+        countryCode: String(r.athlete?.citizenshipCountry || 'INT').toUpperCase(),
+        countryName: String(r.athlete?.flagAltText || ''),
+        age: r.athlete?.age ? Number(r.athlete.age) : undefined,
+        headshotUrl: r.athlete?.headshot || undefined,
+        tour: tour.toUpperCase(),
+      }));
+    };
+
+    try {
+      const [atp, wta] = await Promise.all([parseTour('atp'), parseTour('wta')]);
+      return {
+        success: true,
+        atp,
+        wta,
+        updatedAt: new Date().toISOString(),
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        atp: [],
+        wta: [],
+        error:
+          err?.message ||
+          'Impossibile scaricare le classifiche ATP/WTA. Verifica la connessione internet.',
+      };
+    }
+  });
 }
 
 function createWindow() {

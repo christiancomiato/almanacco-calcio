@@ -61,6 +61,7 @@ interface MatchEntryViewProps {
 const CUP_STAGES = [
   'Fase a Gironi',
   'Fase Campionato',
+  'Trentaduesimi di Finale',
   'Sedicesimi di Finale',
   'Ottavi di Finale - Andata',
   'Ottavi di Finale - Ritorno',

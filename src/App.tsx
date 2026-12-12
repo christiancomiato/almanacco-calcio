@@ -24,6 +24,8 @@ import {
   Match,
   StorageInfo,
   Team,
+  TennisLiveRankingEntry,
+  TennisLiveRankingsCache,
   TennisMatch,
   TennisPlayer,
   TennisTournament,
@@ -60,7 +62,7 @@ import { UpdateAndChangelogModal, UpdateModalInfo } from './components/UpdateAnd
 import { TennisTab, TennisWorkspace } from './components/tennis/TennisWorkspace';
 
 type ActiveTab = 'schedule' | 'entry' | 'history' | 'stats' | 'teams';
-const CURRENT_APP_VERSION = '2.0.0';
+const CURRENT_APP_VERSION = '2.1.0';
 
 export const App: React.FC = () => {
   const [db, setDb] = useState<DatabaseSchema>(DEFAULT_DATABASE);
@@ -800,6 +802,140 @@ export const App: React.FC = () => {
     showToast('2 finali Slam di esempio caricate!');
   };
 
+  const handleSaveTennisLiveRankings = (cache: TennisLiveRankingsCache) => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      // Also auto-sync ranking numbers and points for players already in the user's roster!
+      const liveMap = new Map<string, TennisLiveRankingEntry>();
+      for (const e of [...cache.atp, ...cache.wta]) {
+        liveMap.set(e.name.trim().toLowerCase(), e);
+      }
+      const syncedPlayers = current.players.map((p) => {
+        const hit = liveMap.get(p.name.trim().toLowerCase());
+        if (!hit) return p;
+        return {
+          ...p,
+          ranking: hit.rank,
+          rankingPoints: hit.points,
+          headshotUrl: hit.headshotUrl || p.headshotUrl,
+          countryCode: hit.countryCode || p.countryCode,
+          countryFlag: hit.countryFlag || p.countryFlag,
+          tour: hit.tour || p.tour,
+        };
+      });
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          players: syncedPlayers,
+          liveRankings: cache,
+        },
+      };
+    });
+  };
+
+  const handleImportTennisPlayersBatch = (entries: TennisLiveRankingEntry[]) => {
+    if (entries.length === 0) return;
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      const nextPlayers = [...current.players];
+      const existingByName = new Map<string, number>();
+      nextPlayers.forEach((p, idx) =>
+        existingByName.set(p.name.trim().toLowerCase(), idx)
+      );
+
+      for (const entry of entries) {
+        const key = entry.name.trim().toLowerCase();
+        const existingIdx = existingByName.get(key);
+        if (existingIdx !== undefined) {
+          nextPlayers[existingIdx] = {
+            ...nextPlayers[existingIdx],
+            ranking: entry.rank,
+            rankingPoints: entry.points,
+            countryCode: entry.countryCode,
+            countryFlag: entry.countryFlag,
+            headshotUrl: entry.headshotUrl || nextPlayers[existingIdx].headshotUrl,
+            tour: entry.tour,
+          };
+        } else {
+          const newPlayer: TennisPlayer = {
+            id: `tp-live-${entry.tour.toLowerCase()}-${entry.rank}-${Date.now()}-${Math.random()
+              .toString(36)
+              .slice(2, 5)}`,
+            name: entry.name,
+            countryCode: entry.countryCode,
+            countryFlag: entry.countryFlag,
+            tour: entry.tour,
+            ranking: entry.rank,
+            rankingPoints: entry.points,
+            headshotUrl: entry.headshotUrl,
+            hand: 'right',
+            backhand: 'two',
+            isFavorite: false,
+          };
+          existingByName.set(key, nextPlayers.length);
+          nextPlayers.push(newPlayer);
+        }
+      }
+
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          players: nextPlayers,
+        },
+      };
+    }, true);
+    showToast(
+      entries.length === 1
+        ? `${entries[0].countryFlag} ${entries[0].name} aggiunto all'anagrafica!`
+        : `${entries.length} tennisti sincronizzati in anagrafica!`
+    );
+  };
+
+  const handleToggleTennisPlayerFavoriteFromRanking = (
+    entry: TennisLiveRankingEntry
+  ) => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      const key = entry.name.trim().toLowerCase();
+      const idx = current.players.findIndex(
+        (p) => p.name.trim().toLowerCase() === key
+      );
+      const nextPlayers = [...current.players];
+      if (idx !== -1) {
+        nextPlayers[idx] = {
+          ...nextPlayers[idx],
+          isFavorite: !nextPlayers[idx].isFavorite,
+          ranking: entry.rank,
+          rankingPoints: entry.points,
+          headshotUrl: entry.headshotUrl || nextPlayers[idx].headshotUrl,
+        };
+      } else {
+        nextPlayers.push({
+          id: `tp-fav-${Date.now()}`,
+          name: entry.name,
+          countryCode: entry.countryCode,
+          countryFlag: entry.countryFlag,
+          tour: entry.tour,
+          ranking: entry.rank,
+          rankingPoints: entry.points,
+          headshotUrl: entry.headshotUrl,
+          hand: 'right',
+          backhand: 'two',
+          isFavorite: true,
+        });
+      }
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          players: nextPlayers,
+        },
+      };
+    });
+  };
+
   const handleExportCsv = async () => {
     setExportMenuOpen(false);
     const res = await exportToCsvFile(db);
@@ -1199,6 +1335,11 @@ export const App: React.FC = () => {
             onSaveMatch={handleSaveTennisMatch}
             onDeleteMatch={handleDeleteTennisMatch}
             onLoadSampleMatches={handleLoadSampleTennisMatches}
+            onSaveLiveRankings={handleSaveTennisLiveRankings}
+            onImportPlayersBatch={handleImportTennisPlayersBatch}
+            onTogglePlayerFavoriteFromRanking={
+              handleToggleTennisPlayerFavoriteFromRanking
+            }
           />
         ) : (
         <>

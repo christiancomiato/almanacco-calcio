@@ -1,6 +1,16 @@
-import { DatabaseSchema, OnlineLogoSearchResult, StorageInfo, Team, Competition } from '../types';
+import {
+  DatabaseSchema,
+  OnlineLogoSearchResult,
+  StorageInfo,
+  Team,
+  Competition,
+  TennisLiveRankingEntry,
+} from '../types';
 import { DEFAULT_DATABASE, INITIAL_TEAMS, SERIE_A_TEAM_IDS } from '../data/seedData';
-import { DEFAULT_TENNIS_DATABASE } from '../data/tennisSeedData';
+import {
+  countryCodeToFlag,
+  DEFAULT_TENNIS_DATABASE,
+} from '../data/tennisSeedData';
 
 declare global {
   interface Window {
@@ -55,6 +65,13 @@ declare global {
         assetName: string;
         latestVersion?: string;
       }) => Promise<{ success: boolean; targetPath?: string; error?: string }>;
+      fetchLiveTennisRankings?: () => Promise<{
+        success: boolean;
+        atp: any[];
+        wta: any[];
+        updatedAt?: string;
+        error?: string;
+      }>;
     };
   }
 }
@@ -276,6 +293,85 @@ export async function installAppUpdate(options: {
   return { success: false, error: 'Non disponibile in modalità browser.' };
 }
 
+export async function fetchLiveTennisRankings(): Promise<{
+  success: boolean;
+  atp: TennisLiveRankingEntry[];
+  wta: TennisLiveRankingEntry[];
+  updatedAt?: string;
+  error?: string;
+}> {
+  const mapEntries = (
+    rawList: any[],
+    tour: 'ATP' | 'WTA'
+  ): TennisLiveRankingEntry[] =>
+    (rawList || []).map((item) => {
+      const code = String(item.countryCode || 'INT').toUpperCase();
+      return {
+        rank: Number(item.rank) || 0,
+        previousRank: Number(item.previousRank) || Number(item.rank) || 0,
+        points: Number(item.points) || 0,
+        name: String(item.name || '').trim(),
+        countryCode: code,
+        countryName: String(item.countryName || ''),
+        countryFlag: countryCodeToFlag(code),
+        age: item.age ? Number(item.age) : undefined,
+        headshotUrl: item.headshotUrl || undefined,
+        tour,
+      };
+    });
+
+  if (window.electronAPI?.fetchLiveTennisRankings) {
+    const res = await window.electronAPI.fetchLiveTennisRankings();
+    if (res.success) {
+      return {
+        success: true,
+        atp: mapEntries(res.atp, 'ATP'),
+        wta: mapEntries(res.wta, 'WTA'),
+        updatedAt: res.updatedAt || new Date().toISOString(),
+      };
+    }
+    return { success: false, atp: [], wta: [], error: res.error };
+  }
+
+  // Browser fallback
+  try {
+    const parseTour = async (tour: 'atp' | 'wta') => {
+      const res = await fetch(
+        `https://site.api.espn.com/apis/site/v2/sports/tennis/${tour}/rankings`
+      );
+      if (!res.ok) return [];
+      const json = await res.json();
+      const ranks = json?.rankings?.[0]?.ranks || [];
+      return ranks.slice(0, 150).map((r: any) => ({
+        rank: Number(r.current) || 0,
+        previousRank: Number(r.previous) || Number(r.current) || 0,
+        points: Math.round(Number(r.points) || 0),
+        name: String(r.athlete?.displayName || '').trim(),
+        countryCode: String(r.athlete?.citizenshipCountry || 'INT').toUpperCase(),
+        countryName: String(r.athlete?.flagAltText || ''),
+        countryFlag: countryCodeToFlag(r.athlete?.citizenshipCountry),
+        age: r.athlete?.age ? Number(r.athlete.age) : undefined,
+        headshotUrl: r.athlete?.headshot || undefined,
+        tour: tour.toUpperCase() as 'ATP' | 'WTA',
+      }));
+    };
+    const [atp, wta] = await Promise.all([parseTour('atp'), parseTour('wta')]);
+    return {
+      success: true,
+      atp,
+      wta,
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      atp: [],
+      wta: [],
+      error: err?.message || 'Errore connessione classifiche ATP/WTA.',
+    };
+  }
+}
+
 function normalizeDatabase(raw: any): DatabaseSchema {
   if (!raw || typeof raw !== 'object') {
     return DEFAULT_DATABASE;
@@ -357,7 +453,13 @@ function normalizeDatabase(raw: any): DatabaseSchema {
     matches: Array.isArray(raw.matches) ? raw.matches : DEFAULT_DATABASE.matches,
     tennis: {
       tournaments: Array.isArray(raw.tennis?.tournaments)
-        ? raw.tennis.tournaments
+        ? raw.tennis.tournaments.map((t: any) => ({
+            ...t,
+            hasGroupStage:
+              t.hasGroupStage !== undefined
+                ? t.hasGroupStage
+                : t.category === 'finals',
+          }))
         : DEFAULT_TENNIS_DATABASE.tournaments,
       players: Array.isArray(raw.tennis?.players)
         ? raw.tennis.players
@@ -365,6 +467,7 @@ function normalizeDatabase(raw: any): DatabaseSchema {
       matches: Array.isArray(raw.tennis?.matches)
         ? raw.tennis.matches
         : DEFAULT_TENNIS_DATABASE.matches,
+      liveRankings: raw.tennis?.liveRankings || undefined,
     },
   };
 }

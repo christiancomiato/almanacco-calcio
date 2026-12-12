@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import {
   Award,
   GitMerge,
+  Globe,
   History,
   PlusCircle,
   Users,
 } from 'lucide-react';
 import {
   TennisDatabaseSchema,
+  TennisLiveRankingEntry,
+  TennisLiveRankingsCache,
   TennisMatch,
   TennisPlayer,
   TennisTournament,
@@ -16,8 +19,15 @@ import { TennisDrawBracketView } from './TennisDrawBracketView';
 import { TennisMatchEntryView } from './TennisMatchEntryView';
 import { TennisHistoryView } from './TennisHistoryView';
 import { TennisStatsAndPlayersView } from './TennisStatsAndPlayersView';
+import { TennisLiveRankingsView } from './TennisLiveRankingsView';
 
-export type TennisTab = 'draw' | 'entry' | 'history' | 'stats' | 'players';
+export type TennisTab =
+  | 'draw'
+  | 'entry'
+  | 'history'
+  | 'rankings'
+  | 'stats'
+  | 'players';
 
 interface TennisWorkspaceProps {
   tennisDb: TennisDatabaseSchema;
@@ -30,6 +40,9 @@ interface TennisWorkspaceProps {
   onSaveMatch: (m: TennisMatch, newPlayers?: TennisPlayer[]) => void;
   onDeleteMatch: (matchId: string) => void;
   onLoadSampleMatches: () => void;
+  onSaveLiveRankings: (cache: TennisLiveRankingsCache) => void;
+  onImportPlayersBatch: (entries: TennisLiveRankingEntry[]) => void;
+  onTogglePlayerFavoriteFromRanking: (entry: TennisLiveRankingEntry) => void;
 }
 
 export const TennisWorkspace: React.FC<TennisWorkspaceProps> = ({
@@ -43,6 +56,9 @@ export const TennisWorkspace: React.FC<TennisWorkspaceProps> = ({
   onSaveMatch,
   onDeleteMatch,
   onLoadSampleMatches,
+  onSaveLiveRankings,
+  onImportPlayersBatch,
+  onTogglePlayerFavoriteFromRanking,
 }) => {
   const [selectedTournamentId, setSelectedTournamentId] = useState(
     tennisDb.tournaments[0]?.id || ''
@@ -64,7 +80,7 @@ export const TennisWorkspace: React.FC<TennisWorkspaceProps> = ({
           }`}
         >
           <GitMerge className="w-4 h-4" />
-          Tornei & Tabellone
+          Tornei, Gironi & Tabellone
         </button>
 
         <button
@@ -104,6 +120,19 @@ export const TennisWorkspace: React.FC<TennisWorkspaceProps> = ({
 
         <button
           type="button"
+          onClick={() => onChangeTab('rankings')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer ${
+            activeTab === 'rankings'
+              ? 'bg-amber-600 text-white shadow-sm'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Globe className="w-4 h-4" />
+          Classifica ATP / WTA Live
+        </button>
+
+        <button
+          type="button"
           onClick={() => onChangeTab('stats')}
           className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer ${
             activeTab === 'stats'
@@ -112,7 +141,7 @@ export const TennisWorkspace: React.FC<TennisWorkspaceProps> = ({
           }`}
         >
           <Award className="w-4 h-4" />
-          Classifiche & H2H Superfici
+          Statistiche & H2H
         </button>
 
         <button
@@ -137,6 +166,7 @@ export const TennisWorkspace: React.FC<TennisWorkspaceProps> = ({
           selectedTournamentId={selectedTournamentId}
           onSelectTournamentId={setSelectedTournamentId}
           onSaveTournament={onSaveTournament}
+          onSavePlayer={onSavePlayer}
           onUpsertMatch={(m) => onSaveMatch(m)}
           onOpenMatchInEditor={(m) => {
             setEditingMatch(m);
@@ -178,6 +208,16 @@ export const TennisWorkspace: React.FC<TennisWorkspaceProps> = ({
           }}
           onDeleteMatch={onDeleteMatch}
           onLoadSampleMatches={onLoadSampleMatches}
+        />
+      )}
+
+      {activeTab === 'rankings' && (
+        <TennisLiveRankingsView
+          liveRankings={tennisDb.liveRankings}
+          players={tennisDb.players}
+          onSaveLiveRankings={onSaveLiveRankings}
+          onImportPlayersBatch={onImportPlayersBatch}
+          onTogglePlayerFavoriteFromRanking={onTogglePlayerFavoriteFromRanking}
         />
       )}
 

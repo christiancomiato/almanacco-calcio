@@ -116,12 +116,73 @@ export const TENNIS_ROUND_META: Record<
   TennisRoundType,
   { label: string; shortLabel: string; tiesCount: number }
 > = {
+  R64: { label: 'Trentaduesimi di Finale', shortLabel: '32esimi', tiesCount: 32 },
   R32: { label: 'Sedicesimi di Finale', shortLabel: '16esimi', tiesCount: 16 },
   R16: { label: 'Ottavi di Finale', shortLabel: 'Ottavi', tiesCount: 8 },
   QF: { label: 'Quarti di Finale', shortLabel: 'Quarti', tiesCount: 4 },
   SF: { label: 'Semifinali', shortLabel: 'Semifinali', tiesCount: 2 },
   F: { label: 'Finale', shortLabel: 'Finale', tiesCount: 1 },
 };
+
+const IOC_TO_FLAG: Record<string, string> = {
+  ITA: '🇮🇹',
+  ESP: '🇪🇸',
+  SRB: '🇷🇸',
+  GER: '🇩🇪',
+  USA: '🇺🇸',
+  FRA: '🇫🇷',
+  GBR: '🇬🇧',
+  POL: '🇵🇱',
+  GRE: '🇬🇷',
+  NOR: '🇳🇴',
+  AUS: '🇦🇺',
+  ARG: '🇦🇷',
+  CAN: '🇨🇦',
+  SUI: '🇨🇭',
+  CZE: '🇨🇿',
+  DEN: '🇩🇰',
+  BRA: '🇧🇷',
+  BUL: '🇧🇬',
+  KAZ: '🇰🇿',
+  NED: '🇳🇱',
+  BEL: '🇧🇪',
+  AUT: '🇦🇹',
+  CRO: '🇭🇷',
+  CHI: '🇨🇱',
+  JPN: '🇯🇵',
+  CHN: '🇨🇳',
+  UKR: '🇺🇦',
+  HUN: '🇭🇺',
+  ROU: '🇷🇴',
+  POR: '🇵🇹',
+  SWE: '🇸🇪',
+  FIN: '🇫🇮',
+  SVK: '🇸🇰',
+  SLO: '🇸🇮',
+  COL: '🇨🇴',
+  MEX: '🇲🇽',
+  PER: '🇵🇪',
+  TUN: '🇹🇳',
+  LAT: '🇱🇻',
+  EST: '🇪🇪',
+  GEO: '🇬🇪',
+  RSA: '🇿🇦',
+  NZL: '🇳🇿',
+  KOR: '🇰🇷',
+  TPE: '🇹🇼',
+  IND: '🇮🇳',
+  BIH: '🇧🇦',
+  MNE: '🇲🇪',
+  RUS: '🏳️',
+  BLR: '🏳️',
+  INT: '🏳️',
+};
+
+export function countryCodeToFlag(code?: string): string {
+  if (!code) return '🏳️';
+  const upper = code.trim().toUpperCase();
+  return IOC_TO_FLAG[upper] || '🏳️';
+}
 
 export const TENNIS_COUNTRY_PRESETS: {
   code: string;
@@ -215,6 +276,7 @@ export const INITIAL_TENNIS_TOURNAMENTS: TennisTournament[] = [
     category: 'finals',
     bestOf: 3,
     season: '2026',
+    hasGroupStage: true,
     drawRounds: ['SF', 'F'],
   },
   {
