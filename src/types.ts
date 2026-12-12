@@ -196,9 +196,139 @@ export interface Match {
   updatedAt: string;
 }
 
+export type ActiveSport = 'football' | 'tennis';
+
+export type TennisSurface = 'clay' | 'grass' | 'hard' | 'indoor';
+
+export type TennisTournamentCategory =
+  | 'grand_slam'
+  | 'masters_1000'
+  | 'atp_wta_500'
+  | 'atp_wta_250'
+  | 'finals'
+  | 'davis_cup'
+  | 'other';
+
+export type TennisRoundType =
+  | 'R32'
+  | 'R16'
+  | 'QF'
+  | 'SF'
+  | 'F';
+
+export interface TennisPlayer {
+  id: string;
+  name: string;
+  countryCode: string; // es. ITA, ESP, SRB, USA
+  countryFlag: string; // es. 🇮🇹, 🇪🇸
+  tour?: 'ATP' | 'WTA';
+  hand?: 'right' | 'left';
+  backhand?: 'one' | 'two';
+  rankingPoints?: number;
+  isFavorite?: boolean;
+  notes?: string;
+}
+
+export interface TennisSetScore {
+  p1: number;
+  p2: number;
+  tiebreakP1?: number;
+  tiebreakP2?: number;
+}
+
+export interface TennisMatchStats {
+  duration?: string; // es. "2h 48m"
+  p1Aces?: number;
+  p2Aces?: number;
+  p1DoubleFaults?: number;
+  p2DoubleFaults?: number;
+  p1FirstServePct?: number;
+  p2FirstServePct?: number;
+  p1BreakPointsWon?: number;
+  p1BreakPointsTotal?: number;
+  p2BreakPointsWon?: number;
+  p2BreakPointsTotal?: number;
+  p1Winners?: number;
+  p2Winners?: number;
+  p1UnforcedErrors?: number;
+  p2UnforcedErrors?: number;
+}
+
+export type TennisMatchOutcome = 'NORMAL' | 'RET' | 'WO';
+
+export interface TennisMatch {
+  id: string;
+  date: string; // YYYY-MM-DD
+  season: string; // es. "2026"
+  tournamentId: string;
+  tournamentName: string;
+  surface: TennisSurface;
+  round: string; // es. "Finale", "Semifinale", "Quarti", "Ottavi", "16esimi", "Girone"
+  bestOf: 3 | 5;
+  player1Id: string;
+  player1Name: string;
+  player1Seed?: number;
+  player2Id: string;
+  player2Name: string;
+  player2Seed?: number;
+  sets: TennisSetScore[];
+  winnerId?: string;
+  outcome: TennisMatchOutcome;
+  court?: string; // es. "Campo Centrale", "Philippe-Chatrier"
+  attendance?: number;
+  stats?: TennisMatchStats;
+  notes?: string;
+  rating?: number; // 1-5 stars
+  bracketTieId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TennisDrawTie {
+  id: string;
+  round: TennisRoundType;
+  slotIndex: number;
+  player1Id: string;
+  player1Seed?: number;
+  player2Id: string;
+  player2Seed?: number;
+  sets: TennisSetScore[];
+  outcome?: TennisMatchOutcome;
+  winnerId?: string;
+  matchId?: string;
+}
+
+export interface TennisHallOfFameEntry {
+  season: string;
+  winnerPlayerId: string;
+  runnerUpPlayerId?: string;
+  finalScoreText?: string;
+}
+
+export interface TennisTournament {
+  id: string;
+  name: string;
+  shortName: string;
+  location: string;
+  surface: TennisSurface;
+  category: TennisTournamentCategory;
+  bestOf: 3 | 5;
+  season: string;
+  drawRounds: TennisRoundType[]; // es. ['R16', 'QF', 'SF', 'F'] o ['R32', 'R16', 'QF', 'SF', 'F']
+  brackets?: Record<string, TennisDrawTie[]>; // key: season -> ties
+  hallOfFame?: Record<string, TennisHallOfFameEntry>;
+}
+
+export interface TennisDatabaseSchema {
+  tournaments: TennisTournament[];
+  players: TennisPlayer[];
+  matches: TennisMatch[];
+}
+
 export interface AppSettings {
   theme: 'light' | 'dark';
   fontScale: 'normal' | 'large';
+  activeSport?: ActiveSport;
   defaultSeason: string;
   defaultCompetitionId: string;
   autoSyncScoreFromGoals: boolean;
@@ -213,6 +343,7 @@ export interface DatabaseSchema {
   competitions: Competition[];
   teams: Team[];
   matches: Match[];
+  tennis?: TennisDatabaseSchema;
 }
 
 export interface OnlineLogoSearchResult {

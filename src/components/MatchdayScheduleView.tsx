@@ -129,14 +129,13 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
     return map;
   }, [teams]);
 
-  // Calculate competition calendar structure — supports both classic round-robin and custom matchdays (e.g. Champions 8 giornate)!
+  // Calculate competition calendar structure — supports both classic round-robin (even or odd teams) and custom matchdays (e.g. Champions 8 giornate)!
   const effectiveTeamCount = useMemo(() => {
     const raw =
       enrolledTeams.length > 0
         ? selectedCompetition?.teamCount || enrolledTeams.length
         : selectedCompetition?.teamCount || 20;
-    const count = Math.max(2, raw);
-    return count % 2 === 0 ? count : count + 1;
+    return Math.max(2, Math.min(128, raw));
   }, [selectedCompetition?.teamCount, enrolledTeams.length]);
 
   const useCustomCalendar = Boolean(selectedCompetition?.useCustomCalendar);
@@ -144,22 +143,37 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
     ? Math.max(
         1,
         selectedCompetition?.customMatchesPerDay ||
-          Math.floor(effectiveTeamCount / 2)
+          Math.max(1, Math.floor(effectiveTeamCount / 2))
       )
-    : Math.floor(effectiveTeamCount / 2);
+    : Math.max(1, Math.floor(effectiveTeamCount / 2));
   const andataDays = useCustomCalendar
     ? Math.max(
         1,
         selectedCompetition?.customMatchdaysCount ||
-          Math.max(1, effectiveTeamCount - 1)
+          Math.max(
+            1,
+            effectiveTeamCount % 2 === 0
+              ? effectiveTeamCount - 1
+              : effectiveTeamCount
+          )
       )
-    : Math.max(1, effectiveTeamCount - 1);
+    : Math.max(
+        1,
+        effectiveTeamCount % 2 === 0
+          ? effectiveTeamCount - 1
+          : effectiveTeamCount
+      );
   const hasReturnLeg = useCustomCalendar
     ? false
     : selectedCompetition?.hasReturnLeg !== undefined
     ? selectedCompetition.hasReturnLeg
     : true;
   const totalDays = hasReturnLeg ? andataDays * 2 : andataDays;
+
+  const [daysInputText, setDaysInputText] = useState(String(totalDays));
+  useEffect(() => {
+    setDaysInputText(String(totalDays));
+  }, [totalDays, selectedCompetition?.id]);
 
   // Ensure selectedDay stays within bounds when switching competition or reducing teamCount
   useEffect(() => {
@@ -870,22 +884,34 @@ export const MatchdayScheduleView: React.FC<MatchdayScheduleViewProps> = ({
                     N° Giornate:
                   </span>
                   <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={totalDays}
+                    type="text"
+                    inputMode="numeric"
+                    value={daysInputText}
+                    onFocus={(e) => e.target.select()}
                     onChange={(e) => {
-                      const val = Math.max(
-                        1,
-                        Math.min(60, parseInt(e.target.value, 10) || 1)
-                      );
-                      onSaveCompetition({
-                        ...selectedCompetition,
-                        useCustomCalendar: true,
-                        hasReturnLeg: false,
-                        customMatchdaysCount: val,
-                        customMatchesPerDay: matchesPerDay,
-                      });
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                      setDaysInputText(digits);
+                    }}
+                    onBlur={() => {
+                      const parsed = parseInt(daysInputText, 10);
+                      const val = !isNaN(parsed)
+                        ? Math.max(1, Math.min(120, parsed))
+                        : totalDays;
+                      setDaysInputText(String(val));
+                      if (val !== totalDays) {
+                        onSaveCompetition({
+                          ...selectedCompetition,
+                          useCustomCalendar: true,
+                          hasReturnLeg: false,
+                          customMatchdaysCount: val,
+                          customMatchesPerDay: matchesPerDay,
+                        });
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        (e.currentTarget as HTMLInputElement).blur();
+                      }
                     }}
                     title="Modifica liberamente il numero totale di giornate (es. 8 giornate per la Champions League o 38 per la Serie A)"
                     className="w-14 px-1.5 py-0.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-center text-xs font-black text-emerald-600 dark:text-emerald-400"

@@ -1,5 +1,6 @@
 import { DatabaseSchema, OnlineLogoSearchResult, StorageInfo, Team, Competition } from '../types';
 import { DEFAULT_DATABASE, INITIAL_TEAMS, SERIE_A_TEAM_IDS } from '../data/seedData';
+import { DEFAULT_TENNIS_DATABASE } from '../data/tennisSeedData';
 
 declare global {
   interface Window {
@@ -345,7 +346,7 @@ function normalizeDatabase(raw: any): DatabaseSchema {
     : DEFAULT_DATABASE.competitions;
 
   return {
-    version: 2,
+    version: 3,
     lastSavedAt: raw.lastSavedAt || new Date().toISOString(),
     settings: {
       ...DEFAULT_DATABASE.settings,
@@ -354,5 +355,16 @@ function normalizeDatabase(raw: any): DatabaseSchema {
     competitions: rawCompetitions,
     teams: rawTeams,
     matches: Array.isArray(raw.matches) ? raw.matches : DEFAULT_DATABASE.matches,
+    tennis: {
+      tournaments: Array.isArray(raw.tennis?.tournaments)
+        ? raw.tennis.tournaments
+        : DEFAULT_TENNIS_DATABASE.tournaments,
+      players: Array.isArray(raw.tennis?.players)
+        ? raw.tennis.players
+        : DEFAULT_TENNIS_DATABASE.players,
+      matches: Array.isArray(raw.tennis?.matches)
+        ? raw.tennis.matches
+        : DEFAULT_TENNIS_DATABASE.matches,
+    },
   };
 }

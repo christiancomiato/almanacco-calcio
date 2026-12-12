@@ -1,5 +1,16 @@
 import * as XLSX from 'xlsx';
-import { DatabaseSchema, EventType, Match, MatchEvent, Team } from '../types';
+import {
+  DatabaseSchema,
+  EventType,
+  Match,
+  MatchEvent,
+  Team,
+  TennisDatabaseSchema,
+} from '../types';
+import {
+  formatTennisScoreLine,
+  TENNIS_SURFACE_META,
+} from '../data/tennisSeedData';
 
 export function formatEventLabelIt(type: EventType): string {
   switch (type) {
@@ -336,6 +347,92 @@ export async function exportToExcelWorkbook(
 
   const today = new Date().toISOString().slice(0, 10);
   const defaultFileName = `Almanacco_Calcio_${today}.xlsx`;
+
+  if (window.electronAPI) {
+    const base64Data = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+    return await window.electronAPI.saveFileDialog({
+      defaultFileName,
+      filters: [{ name: 'Cartella di lavoro Excel (*.xlsx)', extensions: ['xlsx'] }],
+      dataBase64: base64Data,
+    });
+  } else {
+    XLSX.writeFile(wb, defaultFileName);
+    return { success: true, filePath: defaultFileName };
+  }
+}
+
+export async function exportTennisToExcelWorkbook(
+  tennisDb: TennisDatabaseSchema
+): Promise<{ success: boolean; filePath?: string; error?: string }> {
+  const wb = XLSX.utils.book_new();
+
+  const matchRows = tennisDb.matches.map((m) => ({
+    Data: m.date,
+    Anno: m.season,
+    Torneo: m.tournamentName,
+    Superficie: TENNIS_SURFACE_META[m.surface]?.label || m.surface,
+    Turno: m.round,
+    'Giocatore 1': m.player1Name,
+    'Giocatore 2': m.player2Name,
+    Punteggio: formatTennisScoreLine(m.sets, m.outcome),
+    Vincitore:
+      m.winnerId === m.player1Id
+        ? m.player1Name
+        : m.winnerId === m.player2Id
+        ? m.player2Name
+        : '',
+    Durata: m.stats?.duration || '',
+    Ace:
+      m.stats?.p1Aces !== undefined || m.stats?.p2Aces !== undefined
+        ? `${m.stats?.p1Aces ?? 0}-${m.stats?.p2Aces ?? 0}`
+        : '',
+    Campo: m.court || '',
+    Spettatori: m.attendance || '',
+    Note: m.notes || '',
+  }));
+
+  const wsMatches = XLSX.utils.json_to_sheet(
+    matchRows.length > 0
+      ? matchRows
+      : [
+          {
+            Data: '',
+            Anno: '',
+            Torneo: '',
+            Superficie: '',
+            Turno: '',
+            'Giocatore 1': '',
+            'Giocatore 2': '',
+            Punteggio: '',
+            Vincitore: '',
+            Durata: '',
+            Ace: '',
+            Campo: '',
+            Spettatori: '',
+            Note: '',
+          },
+        ]
+  );
+  wsMatches['!cols'] = [
+    { wch: 12 },
+    { wch: 8 },
+    { wch: 24 },
+    { wch: 15 },
+    { wch: 18 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 22 },
+    { wch: 10 },
+    { wch: 10 },
+    { wch: 22 },
+    { wch: 12 },
+    { wch: 35 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsMatches, 'Partite Tennis');
+
+  const today = new Date().toISOString().slice(0, 10);
+  const defaultFileName = `Almanacco_Tennis_${today}.xlsx`;
 
   if (window.electronAPI) {
     const base64Data = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });

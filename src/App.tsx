@@ -18,13 +18,21 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  ActiveSport,
   Competition,
   DatabaseSchema,
   Match,
   StorageInfo,
   Team,
+  TennisMatch,
+  TennisPlayer,
+  TennisTournament,
 } from './types';
 import { DEFAULT_DATABASE, INITIAL_MATCHES } from './data/seedData';
+import {
+  DEFAULT_TENNIS_DATABASE,
+  SAMPLE_TENNIS_MATCHES,
+} from './data/tennisSeedData';
 import {
   checkForAppUpdates,
   fetchAndCacheLogoUrl,
@@ -37,6 +45,7 @@ import {
 } from './services/storageService';
 import {
   exportJsonBackupFile,
+  exportTennisToExcelWorkbook,
   exportToCsvFile,
   exportToExcelWorkbook,
   importBackupOrExcel,
@@ -48,14 +57,17 @@ import { StatsAndLeaderboardView } from './components/StatsAndLeaderboardView';
 import { TeamsAndCompetitionsView } from './components/TeamsAndCompetitionsView';
 import { CompetitionWizardModal } from './components/CompetitionWizardModal';
 import { UpdateAndChangelogModal, UpdateModalInfo } from './components/UpdateAndChangelogModal';
+import { TennisTab, TennisWorkspace } from './components/tennis/TennisWorkspace';
 
 type ActiveTab = 'schedule' | 'entry' | 'history' | 'stats' | 'teams';
-const CURRENT_APP_VERSION = '1.4.0';
+const CURRENT_APP_VERSION = '2.0.0';
 
 export const App: React.FC = () => {
   const [db, setDb] = useState<DatabaseSchema>(DEFAULT_DATABASE);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [activeSport, setActiveSport] = useState<ActiveSport>('football');
   const [activeTab, setActiveTab] = useState<ActiveTab>('schedule');
+  const [tennisTab, setTennisTab] = useState<TennisTab>('draw');
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>(
     DEFAULT_DATABASE.settings.defaultCompetitionId || 'comp-serie-a'
   );
@@ -135,6 +147,9 @@ export const App: React.FC = () => {
       const loaded = await loadDatabase();
       if (!mounted) return;
       setDb(loaded);
+      if (loaded.settings.activeSport) {
+        setActiveSport(loaded.settings.activeSport);
+      }
       if (loaded.competitions.length > 0) {
         const defaultComp = loaded.competitions.some(
           (c) => c.id === loaded.settings.defaultCompetitionId
@@ -635,12 +650,154 @@ export const App: React.FC = () => {
 
   const handleExportExcel = async () => {
     setExportMenuOpen(false);
-    const res = await exportToExcelWorkbook(db);
+    const res =
+      activeSport === 'tennis'
+        ? await exportTennisToExcelWorkbook(db.tennis || DEFAULT_TENNIS_DATABASE)
+        : await exportToExcelWorkbook(db);
     if (res.success) {
-      showToast(`Esportato in Excel con successo!`);
+      showToast(
+        activeSport === 'tennis'
+          ? 'Archivio Tennis esportato in Excel con successo!'
+          : 'Esportato in Excel con successo!'
+      );
     } else if (res.error) {
       showToast(`Errore esportazione: ${res.error}`);
     }
+  };
+
+  // --- TENNIS MODULE HANDLERS ---
+  const handleSelectSport = (sport: ActiveSport) => {
+    setActiveSport(sport);
+    persistUpdate((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        activeSport: sport,
+      },
+    }));
+  };
+
+  const handleSaveTennisTournament = (tour: TennisTournament) => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      const exists = current.tournaments.some((t) => t.id === tour.id);
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          tournaments: exists
+            ? current.tournaments.map((t) => (t.id === tour.id ? tour : t))
+            : [...current.tournaments, tour],
+        },
+      };
+    });
+    showToast(`Torneo "${tour.name}" salvato!`);
+  };
+
+  const handleDeleteTennisTournament = (tourId: string) => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          tournaments: current.tournaments.filter((t) => t.id !== tourId),
+        },
+      };
+    });
+    showToast('Torneo rimosso.');
+  };
+
+  const handleSaveTennisPlayer = (player: TennisPlayer) => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      const exists = current.players.some((p) => p.id === player.id);
+      const nextPlayers = exists
+        ? current.players.map((p) => (p.id === player.id ? player : p))
+        : [...current.players, player];
+      const nextMatches = exists
+        ? current.matches.map((m) => ({
+            ...m,
+            player1Name: m.player1Id === player.id ? player.name : m.player1Name,
+            player2Name: m.player2Id === player.id ? player.name : m.player2Name,
+          }))
+        : current.matches;
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          players: nextPlayers,
+          matches: nextMatches,
+        },
+      };
+    });
+    showToast(`Tennista "${player.name}" salvato.`);
+  };
+
+  const handleDeleteTennisPlayer = (playerId: string) => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          players: current.players.filter((p) => p.id !== playerId),
+        },
+      };
+    });
+  };
+
+  const handleSaveTennisMatch = (
+    match: TennisMatch,
+    newPlayers?: TennisPlayer[]
+  ) => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      const nextPlayers =
+        newPlayers && newPlayers.length > 0
+          ? [...current.players, ...newPlayers]
+          : current.players;
+      const exists = current.matches.some((m) => m.id === match.id);
+      const nextMatches = exists
+        ? current.matches.map((m) => (m.id === match.id ? match : m))
+        : [match, ...current.matches];
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          players: nextPlayers,
+          matches: nextMatches,
+        },
+      };
+    });
+  };
+
+  const handleDeleteTennisMatch = (matchId: string) => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          matches: current.matches.filter((m) => m.id !== matchId),
+        },
+      };
+    }, true);
+    showToast('Incontro Tennis rimosso.');
+  };
+
+  const handleLoadSampleTennisMatches = () => {
+    persistUpdate((prev) => {
+      const current = prev.tennis || DEFAULT_TENNIS_DATABASE;
+      return {
+        ...prev,
+        tennis: {
+          ...current,
+          matches: SAMPLE_TENNIS_MATCHES,
+        },
+      };
+    }, true);
+    showToast('2 finali Slam di esempio caricate!');
   };
 
   const handleExportCsv = async () => {
@@ -738,13 +895,43 @@ export const App: React.FC = () => {
                   Novità
                 </button>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Calendario Giornate, Risultati, Marcatori, Classifiche & Archivio Storico
-              </p>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                {/* MULTI-SPORT SWITCHER */}
+                <div className="inline-flex rounded-xl p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-300/80 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSport('football')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                      activeSport === 'football'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    ⚽ Calcio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSport('tennis')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                      activeSport === 'tennis'
+                        ? 'bg-amber-600 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    🎾 Tennis
+                  </button>
+                </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400 hidden xl:inline">
+                  {activeSport === 'football'
+                    ? 'Campionati, Giornate, Formazioni & Classifiche'
+                    : 'Slam, Tabelloni ATP/WTA, Set & Testa a Testa Superfici'}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Center Navigation Tabs */}
+          {/* Center Navigation Tabs (Football Mode) */}
+          {activeSport === 'football' && (
           <nav className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/70">
             <button
               type="button"
@@ -820,6 +1007,7 @@ export const App: React.FC = () => {
               Campionati & Squadre
             </button>
           </nav>
+          )}
 
           {/* Right Action Bar: Excel Export, Import, Font Scale & Theme */}
           <div className="flex items-center gap-2">
@@ -999,6 +1187,21 @@ export const App: React.FC = () => {
 
       {/* MAIN WORKSPACE CONTENT */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6">
+        {activeSport === 'tennis' ? (
+          <TennisWorkspace
+            tennisDb={db.tennis || DEFAULT_TENNIS_DATABASE}
+            activeTab={tennisTab}
+            onChangeTab={setTennisTab}
+            onSaveTournament={handleSaveTennisTournament}
+            onDeleteTournament={handleDeleteTennisTournament}
+            onSavePlayer={handleSaveTennisPlayer}
+            onDeletePlayer={handleDeleteTennisPlayer}
+            onSaveMatch={handleSaveTennisMatch}
+            onDeleteMatch={handleDeleteTennisMatch}
+            onLoadSampleMatches={handleLoadSampleTennisMatches}
+          />
+        ) : (
+        <>
         {activeTab === 'schedule' && (
           <MatchdayScheduleView
             competitions={db.competitions}
@@ -1109,6 +1312,8 @@ export const App: React.FC = () => {
             }}
             onClearAllMatches={handleClearAllMatches}
           />
+        )}
+        </>
         )}
       </main>
 

@@ -110,11 +110,14 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
     useState<CompetitionFormatMode>('classic_league');
 
   const [teamCount, setTeamCount] = useState(20);
+  const [teamCountInput, setTeamCountInput] = useState('20');
   const [hasLeaguePhase, setHasLeaguePhase] = useState(true);
   const [hasReturnLeg, setHasReturnLeg] = useState(true);
   const [useCustomCalendar, setUseCustomCalendar] = useState(false);
   const [customMatchdaysCount, setCustomMatchdaysCount] = useState(8);
+  const [customMatchdaysInput, setCustomMatchdaysInput] = useState('8');
   const [customMatchesPerDay, setCustomMatchesPerDay] = useState(10);
+  const [customMatchesPerDayInput, setCustomMatchesPerDayInput] = useState('10');
 
   const [hasKnockoutPhase, setHasKnockoutPhase] = useState(false);
   const [knockoutRounds, setKnockoutRounds] = useState<KnockoutRoundType[]>([
@@ -161,10 +164,10 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
 
       const count = Math.max(
         2,
-        editingCompetition.teamCount || enrolledPairs.length || 20
+        Math.min(128, editingCompetition.teamCount || enrolledPairs.length || 20)
       );
-      const evenCount = count % 2 === 0 ? count : count + 1;
-      setTeamCount(evenCount);
+      setTeamCount(count);
+      setTeamCountInput(String(count));
       setFormatMode(editingCompetition.formatMode || 'classic_league');
       setHasLeaguePhase(
         editingCompetition.hasLeaguePhase !== undefined
@@ -177,12 +180,15 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
           : true
       );
       setUseCustomCalendar(Boolean(editingCompetition.useCustomCalendar));
-      setCustomMatchdaysCount(
-        editingCompetition.customMatchdaysCount || Math.max(1, evenCount - 1)
-      );
-      setCustomMatchesPerDay(
-        editingCompetition.customMatchesPerDay || Math.floor(evenCount / 2)
-      );
+      const initMatchdays =
+        editingCompetition.customMatchdaysCount ||
+        Math.max(1, count % 2 === 0 ? count - 1 : count);
+      const initMatchesPerDay =
+        editingCompetition.customMatchesPerDay || Math.max(1, Math.floor(count / 2));
+      setCustomMatchdaysCount(initMatchdays);
+      setCustomMatchdaysInput(String(initMatchdays));
+      setCustomMatchesPerDay(initMatchesPerDay);
+      setCustomMatchesPerDayInput(String(initMatchesPerDay));
       setHasKnockoutPhase(Boolean(editingCompetition.hasKnockoutPhase));
       setKnockoutRounds(
         editingCompetition.knockoutRounds &&
@@ -202,13 +208,13 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
 
       setTeamNames(
         Array.from(
-          { length: evenCount },
+          { length: count },
           (_, idx) => enrolledPairs[idx]?.name || ''
         )
       );
       setSlotTeamIds(
         Array.from(
-          { length: evenCount },
+          { length: count },
           (_, idx) => enrolledPairs[idx]?.id || null
         )
       );
@@ -219,11 +225,14 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
       setAccentColor('#0284c7');
       setFormatMode('classic_league');
       setTeamCount(20);
+      setTeamCountInput('20');
       setHasLeaguePhase(true);
       setHasReturnLeg(true);
       setUseCustomCalendar(false);
       setCustomMatchdaysCount(8);
+      setCustomMatchdaysInput('8');
       setCustomMatchesPerDay(10);
+      setCustomMatchesPerDayInput('10');
       setHasKnockoutPhase(false);
       setKnockoutRounds([
         'PLAYOFF',
@@ -246,16 +255,20 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleChangeTeamCount = (newCountRaw: number) => {
-    const clamped = Math.max(2, Math.min(64, newCountRaw));
-    const evenCount = clamped % 2 === 0 ? clamped : clamped + 1;
-    setTeamCount(evenCount);
-    setCustomMatchesPerDay(Math.floor(evenCount / 2));
+  const handleChangeTeamCount = (newCountRaw: number, updateInputStr = true) => {
+    const clamped = Math.max(2, Math.min(128, Math.round(newCountRaw)));
+    setTeamCount(clamped);
+    if (updateInputStr) {
+      setTeamCountInput(String(clamped));
+    }
+    const autoMatches = Math.max(1, Math.floor(clamped / 2));
+    setCustomMatchesPerDay(autoMatches);
+    setCustomMatchesPerDayInput(String(autoMatches));
     setTeamNames((prev) =>
-      Array.from({ length: evenCount }, (_, i) => prev[i] || '')
+      Array.from({ length: clamped }, (_, i) => prev[i] || '')
     );
     setSlotTeamIds((prev) =>
-      Array.from({ length: evenCount }, (_, i) => prev[i] || null)
+      Array.from({ length: clamped }, (_, i) => prev[i] || null)
     );
   };
 
@@ -275,7 +288,9 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
       setHasReturnLeg(false);
       handleChangeTeamCount(36);
       setCustomMatchdaysCount(8);
+      setCustomMatchdaysInput('8');
       setCustomMatchesPerDay(18);
+      setCustomMatchesPerDayInput('18');
       setHasKnockoutPhase(true);
       setKnockoutRounds([
         'PLAYOFF',
@@ -314,6 +329,7 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
       setUseCustomCalendar(true);
       setHasReturnLeg(false);
       setCustomMatchdaysCount(5);
+      setCustomMatchdaysInput('5');
       setHasKnockoutPhase(true);
       setKnockoutRounds([
         'ROUND_OF_16',
@@ -408,10 +424,10 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
   const filledTeamsCount = teamNames.filter((n) => n.trim().length > 0).length;
   const matchesPerDay = useCustomCalendar
     ? Math.max(1, customMatchesPerDay)
-    : Math.floor(teamCount / 2);
+    : Math.max(1, Math.floor(teamCount / 2));
   const andataDays = useCustomCalendar
     ? Math.max(1, customMatchdaysCount)
-    : Math.max(1, teamCount - 1);
+    : Math.max(1, teamCount % 2 === 0 ? teamCount - 1 : teamCount);
   const totalDays =
     !useCustomCalendar && hasReturnLeg ? andataDays * 2 : andataDays;
 
@@ -504,7 +520,11 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
       }
     });
 
-    const finalTeamCount = teamCount % 2 === 0 ? teamCount : teamCount + 1;
+    const parsedInputCount = parseInt(teamCountInput, 10);
+    const finalTeamCount = Math.max(
+      2,
+      Math.min(128, !isNaN(parsedInputCount) ? parsedInputCount : teamCount)
+    );
 
     // Auto-create smart standingsZones if creating a new competition
     let defaultZones: StandingsZoneRule[] | undefined =
@@ -853,17 +873,46 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
                   <span className="text-xs font-bold text-slate-500">
                     Personalizzato:
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => handleChangeTeamCount(teamCount - 1)}
+                    className="w-7 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-200 font-black text-sm flex items-center justify-center transition cursor-pointer"
+                    title="Diminuisci di 1"
+                  >
+                    −
+                  </button>
                   <input
-                    type="number"
-                    min={2}
-                    max={64}
-                    step={2}
-                    value={teamCount}
-                    onChange={(e) =>
-                      handleChangeTeamCount(parseInt(e.target.value, 10) || 20)
-                    }
-                    className="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-black text-center text-emerald-600 dark:text-emerald-400"
+                    type="text"
+                    inputMode="numeric"
+                    value={teamCountInput}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                      setTeamCountInput(digits);
+                      const parsed = parseInt(digits, 10);
+                      if (!isNaN(parsed) && parsed >= 2 && parsed <= 128) {
+                        handleChangeTeamCount(parsed, false);
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = parseInt(teamCountInput, 10);
+                      const valid = !isNaN(parsed)
+                        ? Math.max(2, Math.min(128, parsed))
+                        : teamCount;
+                      handleChangeTeamCount(valid, true);
+                    }}
+                    placeholder="Es. 56"
+                    className="w-20 px-2.5 py-1.5 rounded-xl border-2 border-emerald-500/50 bg-white dark:bg-slate-900 text-xs font-black text-center text-emerald-600 dark:text-emerald-400 focus:outline-none focus:border-emerald-500"
+                    title="Digita qualsiasi numero da 2 a 128 squadre (anche dispari)"
                   />
+                  <button
+                    type="button"
+                    onClick={() => handleChangeTeamCount(teamCount + 1)}
+                    className="w-7 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white text-slate-700 dark:text-slate-200 font-black text-sm flex items-center justify-center transition cursor-pointer"
+                    title="Aumenta di 1"
+                  >
+                    +
+                  </button>
                 </div>
               </div>
             </div>
@@ -900,8 +949,9 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
                         Girone d&apos;Andata + Ritorno Automatico
                       </div>
                       <div className="text-emerald-800/80 dark:text-emerald-300/80 text-[11px]">
-                        {teamCount - 1} giornate d&apos;andata +{' '}
-                        {hasReturnLeg ? `${teamCount - 1} di ritorno` : 'solo andata'}
+                        {andataDays} giornate d&apos;andata +{' '}
+                        {hasReturnLeg ? `${andataDays} di ritorno` : 'solo andata'}
+                        {teamCount % 2 === 1 ? ' (1 squadra a riposo per turno)' : ''}
                       </div>
                     </div>
                   </label>
@@ -912,15 +962,26 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
                         Totale Giornate (es. 8 in Champions)
                       </label>
                       <input
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={customMatchdaysCount}
-                        onChange={(e) =>
-                          setCustomMatchdaysCount(
-                            Math.max(1, parseInt(e.target.value, 10) || 1)
-                          )
-                        }
+                        type="text"
+                        inputMode="numeric"
+                        value={customMatchdaysInput}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+                          setCustomMatchdaysInput(digits);
+                          const parsed = parseInt(digits, 10);
+                          if (!isNaN(parsed) && parsed >= 1 && parsed <= 120) {
+                            setCustomMatchdaysCount(parsed);
+                          }
+                        }}
+                        onBlur={() => {
+                          const parsed = parseInt(customMatchdaysInput, 10);
+                          const valid = !isNaN(parsed)
+                            ? Math.max(1, Math.min(120, parsed))
+                            : customMatchdaysCount;
+                          setCustomMatchdaysCount(valid);
+                          setCustomMatchdaysInput(String(valid));
+                        }}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-black text-slate-900 dark:text-white"
                       />
                     </div>
@@ -929,15 +990,26 @@ export const CompetitionWizardModal: React.FC<CompetitionWizardModalProps> = ({
                         Partite per Giornata (es. 18)
                       </label>
                       <input
-                        type="number"
-                        min={1}
-                        max={32}
-                        value={customMatchesPerDay}
-                        onChange={(e) =>
-                          setCustomMatchesPerDay(
-                            Math.max(1, parseInt(e.target.value, 10) || 1)
-                          )
-                        }
+                        type="text"
+                        inputMode="numeric"
+                        value={customMatchesPerDayInput}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+                          setCustomMatchesPerDayInput(digits);
+                          const parsed = parseInt(digits, 10);
+                          if (!isNaN(parsed) && parsed >= 1 && parsed <= 64) {
+                            setCustomMatchesPerDay(parsed);
+                          }
+                        }}
+                        onBlur={() => {
+                          const parsed = parseInt(customMatchesPerDayInput, 10);
+                          const valid = !isNaN(parsed)
+                            ? Math.max(1, Math.min(64, parsed))
+                            : customMatchesPerDay;
+                          setCustomMatchesPerDay(valid);
+                          setCustomMatchesPerDayInput(String(valid));
+                        }}
                         className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-black text-slate-900 dark:text-white"
                       />
                     </div>

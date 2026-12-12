@@ -28,6 +28,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_HISTORY: ChangelogRelease[] = [
   {
+    version: '2.0.0',
+    date: 'Dicembre 2026',
+    title: 'Almanacco Multi-Sport: Arriva il 🎾 TENNIS Completo + Fix Selezione Libera Numero Squadre!',
+    highlights: [
+      '🎾 Nuovo Modulo TENNIS Completo (Selettore Sport in alto: ⚽ Calcio | 🎾 Tennis): gestisci Slam, Masters 1000, ATP/WTA 500/250, ATP Finals e Coppa Davis con colori dinamici dedicati a ogni superficie (🟠 Terra Rossa, 🟢 Erba, 🔵 Cemento, 🟣 Indoor).',
+      '🗺️ Tabellone Visivo Tennis (Main Draw) & Punteggi Set/Tie-Break: inserisci i risultati set per set (al meglio dei 3 o 5 set) con gestione automatica del Tie-Break, Teste di Serie [1], [2]..., avanzamento automatico nel tabellone, Albo d’Oro e statistiche pro (Ace, Doppi Falli, % Prime, Palle Break, Vincenti, Durata e Spettatori).',
+      '⚔️ Testa a Testa (H2H) per Superficie & Anagrafica Tennisti Preferiti (⭐): scopri il bilancio diretto tra due tennisti (es. Sinner vs Alcaraz) suddiviso su Terra, Erba, Cemento e Indoor, con esportazione Excel dedicata al Tennis.',
+      '🔧 Risolto bug Numero Squadre Personalizzato (Calcio): ora puoi digitare liberamente qualsiasi numero di squadre da 2 a 128 (es. 56, 19, 48, anche numeri dispari!) con pulsanti − / + senza più salti o arrotondamenti automatici mentre scrivi.',
+    ],
+  },
+  {
     version: '1.4.0',
     date: 'Novembre 2026',
     title: 'Campo Tattico con Carte Giocatori Drag & Drop, Visuale Elenco Verticale, Spettatori & Squadre Preferite',
